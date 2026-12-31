@@ -1,0 +1,10 @@
+{
+  "upstream_repository": "LocalMaxxer/LocalMaxxer",
+  "upstream_main_branch": "main",
+  "accepted_release_tag": "v0.4.0",
+  "accepted_release_commit": "3a7eed25bc9c2080fd0a0a2142c5a88682bb5516",
+  "accepted_main_commit": "e8f3840cabc71c52185e817070ef6dfb2c8b302d",
+  "fork_main_commit_at_audit": "e8f3840cabc71c52185e817070ef6dfb2c8b302d",
+  "accepted_on": "2027-01-01",
+  "notes": "Baseline inspected; advance only after the full upstream review and integration procedure in docs/UPSTREAM_SYNC.md."
+}
