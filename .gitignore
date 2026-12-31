@@ -10,3 +10,10 @@ app/ui/js/
 engine/vendor/
 engine/.cargo/
 models/
+
+# Local test output and user-data recovery material (never commit these).
+diagnostics/
+test-results/
+test-artifacts/
+backups/
+.localmaxxer-diagnostics/
