@@ -21,7 +21,7 @@
 - Fork `main` and official upstream `main` were verified at the same SHA: `e8f3840cabc71c52185e817070ef6dfb2c8b302d`.
 - Latest official release inspected: `v0.4.0`, published 2026-12-30.
 - App package `updateRepo` is empty on this development branch, so `checkUpdate()` reports the source as unconfigured and no update asset can be offered or installed through the normal UI flow.
-- `.github/workflows/upstream-monitor.yml` is prepared on this development branch. It mirrors upstream main to `upstream/main` and opens a review issue when the accepted baseline advances.
+- `.github/workflows/upstream-monitor.yml` is prepared on this development branch. It mirrors upstream main to `upstream/main` and opens a review issue when either upstream main or the latest official release advances.
 - GitHub scheduled workflows run only when the workflow exists on the repository's default branch. Because `main` is intentionally untouched, daily automatic monitoring is not active yet. The workflow can be manually dispatched from this branch; scheduled monitoring becomes active only after the user authorizes merging the workflow into `main`.
 - The monitor does not merge upstream into custom development, publish releases, or update the installed application.
 
@@ -32,6 +32,9 @@
 - Resolved deviations are removed from active code and archived with evidence.
 - Opt-in diagnostic/test mode, backups, redaction, and GitHub-friendly logs under 25 MiB are mandatory design requirements.
 - No release/publishing workflow changes beyond source monitoring.
+
+## Active Deviation
+- `DEV-2027-001`: temporarily disable the packaged application's self-updater by setting `app/package.json:updateRepo` to an empty string. Keep the updater implementation intact; re-review the override on each official upstream update.
 
 ## Audit Results
 The source-level audit is documented in `CAPABILITY_AUDIT.md`. Existing chat persistence, compaction, vault, agent tools, browser research, Skills, MaxxBot scheduling, PC control, and media/document workflows already exist. Cross-conversation memory retrieval, granular memory deletion, durable checkpoints/recovery, first-class project history, dynamic tool/MCP lifecycle, and creative-app integrations remain candidate gaps requiring detailed tracing.
@@ -66,6 +69,7 @@ These commands have not been executed in this remote repository editing session.
 ### 2027-01-01 — Development policy and compatibility foundation
 - Added mandatory simulation-first and milestone-only user-testing rules.
 - Added detailed upstream deviation ledger/review/archive policy.
+- Recorded the temporary self-update configuration override as `DEV-2027-001`.
 - Added backup, recovery, diagnostic mode, privacy, and 25 MiB log cap requirements.
 - Disabled the app self-updater by clearing its configured release repository on the development branch.
 - Prepared an upstream mirror and review-notification workflow; daily scheduling awaits authorized integration into the default branch.
