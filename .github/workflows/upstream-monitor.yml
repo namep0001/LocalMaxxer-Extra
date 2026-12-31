@@ -1,0 +1,96 @@
+name: Monitor official LocalMaxxer upstream
+
+on:
+  schedule:
+    - cron: "30 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: upstream-monitor
+  cancel-in-progress: false
+
+jobs:
+  mirror-and-notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Fetch official upstream
+        id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags https://github.com/LocalMaxxer/LocalMaxxer.git main
+          SHA="$(git rev-parse FETCH_HEAD)"
+          TAG="$(gh api repos/LocalMaxxer/LocalMaxxer/releases/latest --jq .tag_name)"
+          TAG_SHA="$(gh api "repos/LocalMaxxer/LocalMaxxer/git/ref/tags/$TAG" --jq .object.sha)"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "tag_sha=$TAG_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Update upstream mirror branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_SHA: ${{ steps.upstream.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "$UPSTREAM_SHA:refs/heads/upstream/main" --force
+
+      - name: Open review issue when upstream advances
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_SHA: ${{ steps.upstream.outputs.sha }}
+          UPSTREAM_TAG: ${{ steps.upstream.outputs.tag }}
+          UPSTREAM_TAG_SHA: ${{ steps.upstream.outputs.tag_sha }}
+        run: |
+          set -euo pipefail
+          BASELINE="$(jq -r .accepted_main_commit UPSTREAM_BASELINE.json)"
+          BASE_TAG="$(jq -r .accepted_release_tag UPSTREAM_BASELINE.json)"
+          if [ "$UPSTREAM_SHA" = "$BASELINE" ]; then
+            echo "Upstream main has not advanced beyond the accepted baseline."
+            exit 0
+          fi
+
+          SHORT="${UPSTREAM_SHA:0:7}"
+          TITLE="Upstream review required: $UPSTREAM_TAG ($SHORT)"
+          EXISTING="$(gh issue list --state open --limit 100 --json title --jq ".[] | select(.title == \"$TITLE\") | .title")"
+          if [ -n "$EXISTING" ]; then
+            echo "An open review issue already exists: $TITLE"
+            exit 0
+          fi
+
+          BODY="$(cat <<EOF
+          An official LocalMaxxer upstream revision is available.
+
+          - **Official repository:** https://github.com/LocalMaxxer/LocalMaxxer
+          - **Latest release:** $UPSTREAM_TAG
+          - **Release tag commit:** $UPSTREAM_TAG_SHA
+          - **Upstream main commit:** $UPSTREAM_SHA
+          - **Previously accepted release:** $BASE_TAG
+          - **Previously accepted main commit:** $BASELINE
+          - **Commit comparison:** https://github.com/LocalMaxxer/LocalMaxxer/compare/$BASELINE...$UPSTREAM_SHA
+          - **Fork mirror:** https://github.com/$GITHUB_REPOSITORY/tree/upstream/main
+
+          ## Required review
+          - [ ] Inspect upstream release notes and commits since the accepted baseline.
+          - [ ] Review all active entries in `UPSTREAM_DEVIATIONS.md`.
+          - [ ] Determine whether upstream fixed, partially fixed, or did not fix each deviation.
+          - [ ] Remove and archive custom patches fully resolved upstream.
+          - [ ] Reapply/adapt only still-needed patches and update their rationale.
+          - [ ] Integrate on a dedicated development/sync branch; do not change `main`.
+          - [ ] Run simulation-first and automated validation; report unverified runtime behavior.
+          - [ ] Advance `UPSTREAM_BASELINE.json` only after review and integration.
+
+          This monitor only mirrors source and opens review issues. It does not merge code, publish releases, or update the installed application.
+          EOF
+          )"
+          gh issue create --title "$TITLE" --body "$BODY"
