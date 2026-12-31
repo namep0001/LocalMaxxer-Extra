@@ -55,8 +55,8 @@ jobs:
           set -euo pipefail
           BASELINE="$(jq -r .accepted_main_commit UPSTREAM_BASELINE.json)"
           BASE_TAG="$(jq -r .accepted_release_tag UPSTREAM_BASELINE.json)"
-          if [ "$UPSTREAM_SHA" = "$BASELINE" ]; then
-            echo "Upstream main has not advanced beyond the accepted baseline."
+          if [ "$UPSTREAM_SHA" = "$BASELINE" ] && [ "$UPSTREAM_TAG" = "$BASE_TAG" ]; then
+            echo "Neither upstream main nor the latest official release has advanced."
             exit 0
           fi
 
