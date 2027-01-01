@@ -87,8 +87,8 @@ These commands have not been executed in this remote repository editing session.
 - [x] Expose enable/disable, status, open-folder and JSONL export through validated IPC.
 - [x] Add Settings → Diagnostics & testing controls.
 - [x] Add app TypeScript CI typecheck/build workflow.
-- [ ] Verify the new workflow completes successfully.
-- [ ] Run deterministic tests for rotation, cap enforcement, redaction and export.
+- [x] Verify the validation workflow completes successfully (run 53060448118).
+- [x] Run deterministic tests for rotation, cap enforcement, redaction and export.
 - [ ] Add correlation IDs and instrumentation to engine requests, agent/tool calls, downloads and persistence operations.
 - [ ] Implement user-data backup manifests, atomic snapshots, retention and restore preview.
 - [ ] Implement recovery tests using copied fixtures and simulated interrupted writes.
@@ -110,6 +110,15 @@ These commands have not been executed in this remote repository editing session.
 - [x] Add 512 MB per-snapshot cap and three-snapshot retention.
 - [x] Add Settings controls for create, list, verify and open folder.
 - [x] Add deterministic backup tests and include them in CI.
-- [ ] Confirm the latest CI run passes the combined diagnostics and backup test suites.
+- [x] Confirm CI passes the combined diagnostics and backup test suites (run 53060448118: typecheck, build, 9 tests passed).
 - [ ] Implement restore preview, compatibility validation, pre-restore safety snapshot and rollback.
 - [ ] Simulate interrupted restore and corrupted/missing backup files.
+
+
+## Latest Validation
+- **CI run:** [Validate application #53060448118](https://github.com/namep0001/LocalMaxxer-Extra/actions/runs/53060448118) — success.
+- Typecheck: passed.
+- Build: passed.
+- Unit tests: 9 passed, 0 failed.
+- Test environment: GitHub-hosted Ubuntu runner, Node.js 22.
+- Windows 10 GUI/runtime validation remains pending and is intentionally deferred to a user-selected milestone test.
