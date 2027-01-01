@@ -46,7 +46,7 @@ test('rejects unsafe or unsupported snapshot paths before touching live data', (
 test('startup recovery rolls back an interrupted transaction', () => {
   const f = fixture();
   try {
-    const tx = '.restore-test-1234';
+    const tx = '.restore-a1b2-c3d4';
     fs.mkdirSync(path.join(f.userData, tx, 'old'), { recursive: true });
     fs.writeFileSync(path.join(f.userData, tx, 'old', 'settings.json'), 'before');
     fs.writeFileSync(path.join(f.userData, 'settings.json'), 'partially-restored');
@@ -61,7 +61,7 @@ test('startup recovery rolls back an interrupted transaction', () => {
 test('startup recovery keeps committed data and cleans transaction debris', () => {
   const f = fixture();
   try {
-    const tx = '.restore-test-5678';
+    const tx = '.restore-d5e6-f7a8';
     fs.mkdirSync(path.join(f.userData, tx), { recursive: true });
     fs.writeFileSync(path.join(f.userData, 'settings.json'), 'committed');
     const journal = { version: 1, sequence: 1, state: 'committed', directory: tx, entries: [{ target: 'settings.json', hadOriginal: true }] };
@@ -78,6 +78,6 @@ test('rejects symlinked files while staging', () => {
     const outside = path.join(f.root, 'outside');
     fs.writeFileSync(outside, 'outside');
     fs.symlinkSync(outside, path.join(f.snapshot, 'settings.json'));
-    assert.throws(() => applyRecoverySnapshot(f.userData, f.snapshot, ['settings.json']), /changed or became unsafe/);
+    assert.throws(() => applyRecoverySnapshot(f.userData, f.snapshot, ['settings.json']), /symbolic link/);
   } finally { f.close(); }
 });
