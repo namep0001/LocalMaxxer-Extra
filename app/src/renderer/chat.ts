@@ -2566,13 +2566,18 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
             onclick: async () => {
               backupBusy = true;
               renderModels();
-              const result = await window.lmx.backup({ action: 'create', snapshot: store.plainSnapshot() });
-              backupBusy = false;
-              if (result?.ok && result.backup) {
-                backupSummaries = result.backups ?? [result.backup, ...backupSummaries].slice(0, 3);
-                toast(`Recovery snapshot created · ${(result.backup.totalBytes / 1_000_000).toFixed(2)} MB.`);
-              } else toast(result?.error ?? 'Could not create a recovery snapshot.');
-              renderModels();
+              try {
+                const result = await window.lmx.backup({ action: 'create', snapshot: store.plainSnapshot() });
+                if (result?.ok && result.backup) {
+                  backupSummaries = result.backups ?? [result.backup, ...backupSummaries].slice(0, 3);
+                  toast(`Recovery snapshot created · ${(result.backup.totalBytes / 1_000_000).toFixed(2)} MB.`);
+                } else toast(result?.error ?? 'Could not create a recovery snapshot.');
+              } catch {
+                toast('The backup request failed. Existing snapshots were left untouched.');
+              } finally {
+                backupBusy = false;
+                renderModels();
+              }
             },
           }, icon('save', 14), backupBusy ? 'Creating…' : 'Create backup')),
           ...(backupSummaries.length ? backupSummaries.map((backup) => setRow(
