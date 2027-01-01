@@ -263,7 +263,10 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     panel.browser(browsers.get(owner) ?? { tabs: [], active: -1, busy: null });
   }
   let diagStatus: DiagnosticStatus | null = null;
-  void window.lmx.diagnostics().then((s) => { diagStatus = s; });
+  void window.lmx.diagnostics().then((s) => {
+    diagStatus = s;
+    if (view === 'models' && page === 'app') renderModels();
+  });
   let maxSpeed = true;
   void window.lmx.perf().then((p) => {
     maxSpeed = p?.maxSpeed !== false;
