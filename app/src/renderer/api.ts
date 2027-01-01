@@ -148,7 +148,7 @@ export interface LmxBridge {
   chooseWorkspace(): Promise<string | null>;
   perf(patch?: { maxSpeed?: boolean; later?: boolean }): Promise<{ maxSpeed: boolean } | null>;
   diagnostics(patch?: { enabled?: boolean; openFolder?: boolean; export?: boolean }): Promise<DiagnosticStatus | null>;
-  backup(request: { action: 'list' | 'create' | 'openFolder' } | { action: 'verify'; id: string }): Promise<BackupResult | null>;
+  backup(request: { action: 'list' | 'openFolder' } | { action: 'create'; snapshot?: Record<string, string> } | { action: 'verify'; id: string }): Promise<BackupResult | null>;
   showAgentBrowser(): Promise<boolean>;
   keepAwake(on: boolean): Promise<boolean>;
   hubSearch(q: string): Promise<{ hits?: HubHit[]; error?: string } | null>;
