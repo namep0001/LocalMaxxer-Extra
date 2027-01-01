@@ -28,7 +28,7 @@ test('restores allowlisted files and replaces managed directories', () => {
     assert.equal(fs.readFileSync(path.join(f.userData, 'settings.json'), 'utf8'), '{"new":true}');
     assert.equal(fs.readFileSync(path.join(f.userData, 'attachments', 'new.bin'), 'utf8'), 'new');
     assert.equal(fs.existsSync(path.join(f.userData, 'attachments', 'old.bin')), false);
-    assert.equal(fs.existsSync(path.join(f.userData, 'restore-settings.json')), true);
+    assert.equal(fs.readFileSync(path.join(f.userData, 'restore-settings.json'), 'utf8'), JSON.stringify({ 'lmx.theme': '\"dark\"' }));
     assert.equal(fs.existsSync(path.join(f.userData, 'purge-local-storage')), true);
     assert.deepEqual(recoverPendingRestore(f.userData), { recovered: false, committed: false });
   } finally { f.close(); }

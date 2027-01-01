@@ -65,17 +65,17 @@ function safeCopyFile(source: string, destination: string): void {
   fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL);
 }
 
-function copySnapshotTree(source: string, destination: string): void {
-  const stat = fs.lstatSync(source);
-  if (stat.isSymbolicLink()) throw new Error('A symbolic link was found while staging the restore.');
-  if (stat.isDirectory()) {
-    fs.mkdirSync(destination, { recursive: true });
-    for (const name of fs.readdirSync(source)) copySnapshotTree(path.join(source, name), path.join(destination, name));
-  } else if (stat.isFile()) {
-    safeCopyFile(source, destination);
-  } else {
-    throw new Error('Unsupported file type found while staging the restore.');
+function copySnapshotFile(snapshot: string, relative: string, destinationRoot: string): void {
+  const parts = relative.split('/');
+  let current = snapshot;
+  for (let index = 0; index < parts.length; index++) {
+    current = path.join(current, parts[index]);
+    const stat = fs.lstatSync(current);
+    if (stat.isSymbolicLink()) throw new Error('A symbolic link was found while staging the restore.');
+    if (index < parts.length - 1 && !stat.isDirectory()) throw new Error('A backup path component is not a directory.');
+    if (index === parts.length - 1 && !stat.isFile()) throw new Error('A backup entry is not a regular file.');
   }
+  safeCopyFile(current, path.join(destinationRoot, ...parts));
 }
 
 function rollback(root: string, directory: string, entries: Entry[]): void {
@@ -132,13 +132,14 @@ export function applyRecoverySnapshot(userData: string, snapshotDirectory: strin
   try {
     for (const file of files) {
       if (file === 'renderer-localstorage.json') continue;
-      const source = path.join(snapshot, file);
-      const destination = path.join(stageRoot, file);
-      copySnapshotTree(source, destination);
+      copySnapshotFile(snapshot, file, stageRoot);
     }
 
     const preferenceFile = path.join(stageRoot, 'restore-settings.json');
-    if (seen.has('renderer-localstorage.json')) safeCopyFile(path.join(snapshot, 'renderer-localstorage.json'), preferenceFile);
+    if (seen.has('renderer-localstorage.json')) {
+      copySnapshotFile(snapshot, 'renderer-localstorage.json', stageRoot);
+      fs.renameSync(path.join(stageRoot, 'renderer-localstorage.json'), preferenceFile);
+    }
     else fs.writeFileSync(preferenceFile, '{}', { flag: 'wx' });
     fs.writeFileSync(path.join(stageRoot, 'purge-local-storage'), '1', { flag: 'wx' });
 
