@@ -987,8 +987,9 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       if (typeof request.enabled === 'boolean') {
         settings = { ...settings, diagnosticsEnabled: request.enabled };
         saveSettings(settings);
+        if (!request.enabled) diagnostics.record('info', 'diagnostics', 'capture_disabled_by_user');
         if (!diagnostics.setEnabled(request.enabled)) return null;
-        diagnostics.record('info', 'diagnostics', request.enabled ? 'capture_enabled_by_user' : 'capture_disabled_by_user');
+        if (request.enabled) diagnostics.record('info', 'diagnostics', 'capture_enabled_by_user');
       }
       if (request.openFolder === true) {
         const result = await shell.openPath(diagnostics.status().directory);
