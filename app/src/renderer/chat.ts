@@ -2583,6 +2583,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
           ...(backupSummaries.length ? backupSummaries.map((backup) => setRow(
             new Date(backup.createdAt).toLocaleString(),
             `${(backup.totalBytes / 1_000_000).toFixed(2)} MB · ${backup.fileCount} files${backup.containsEncryptedVault ? ' · encrypted vault included' : ''}`,
+            h('div', { class: 'set-actions' },
             h('button', {
               class: 'btn btn-sm btn-ghost', type: 'button',
               onclick: async () => {
@@ -2603,6 +2604,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
                 toast(`Preflight passed · ${preview.fileCount} files · ${(preview.totalBytes / 1_000_000).toFixed(2)} MB${warning}. Restore is still disabled.`);
               },
             }, icon('scan-search', 14), 'Preview'),
+            ),
           )) : [h('div', { class: 'set-note' }, backupSummaries.length === 0 ? 'No recovery snapshots found.' : '')]),
           setRow('Backup folder', 'Open the local snapshots folder.', h('button', {
             class: 'btn btn-sm btn-ghost', type: 'button',
