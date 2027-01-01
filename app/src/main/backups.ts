@@ -168,7 +168,10 @@ export class BackupManager {
 
   private readManifest(id: string): BackupManifest | null {
     try {
-      const file = path.join(this.root(), id, 'manifest.json');
+      const directory = path.join(this.root(), id);
+      const directoryStat = fs.lstatSync(directory);
+      if (directoryStat.isSymbolicLink() || !directoryStat.isDirectory()) return null;
+      const file = path.join(directory, 'manifest.json');
       const stat = fs.lstatSync(file);
       if (stat.isSymbolicLink() || !stat.isFile()) return null;
       const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as BackupManifest;
