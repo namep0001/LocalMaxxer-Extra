@@ -232,3 +232,10 @@ Preview warnings identify:
 Preview does not modify live application data. Restore remains disabled until pre-restore safety snapshots, staged replacement, a durable transaction journal, rollback, and interrupted-operation recovery are implemented.
 
 **Validation:** [CI run 53204942409](https://github.com/namep0001/LocalMaxxer-Extra/actions/runs/53204942409) passed typecheck, build, and 13 unit tests on Ubuntu/Node 22. Windows runtime testing remains pending.
+
+
+## Transactional restore validation
+
+- CI run 53209018711 passed type-check, build, and 18 automated tests, including staged replacement, startup rollback, committed transaction cleanup, and symlink rejection.
+- Restore requires a fresh verified preview and a pre-restore safety snapshot. It is restricted to the documented application-data allowlist.
+- Windows 10 GUI/runtime validation with real user data is still required before treating restore as runtime-verified.

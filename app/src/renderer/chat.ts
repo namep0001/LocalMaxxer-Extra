@@ -2613,7 +2613,8 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
                   toast('Stop active agent, image, video, and shell tasks before restoring.');
                   return;
                 }
-                if (!window.confirm('Restore this snapshot? LocalMaxxer will first create a safety backup, then replace saved chats, settings, attachments, skills, and vault data. The app will restart. If the snapshot contains an encrypted vault, its PIN and protected data will replace the current ones.')) return;
+                const vaultWarning = backup.containsEncryptedVault ? ' Its encrypted vault and PIN will replace the current ones.' : ' This snapshot has no encrypted vault, so restoring it will remove the current PIN lock and encrypted vault.';
+                if (!window.confirm('Restore this snapshot? LocalMaxxer will first create a safety backup, then replace saved chats, settings, attachments, skills, and vault data. The app will restart.' + vaultWarning)) return;
                 backupBusy = true;
                 renderModels();
                 try {

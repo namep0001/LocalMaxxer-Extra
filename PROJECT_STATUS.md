@@ -147,3 +147,5 @@ The GitHub Actions workflow runs `npm ci`, main/renderer typecheck, build, and a
 - [x] Stop the local engine and close agent browsers before replacement; no global agent/filesystem lock is added.
 - [x] Add automated restore transaction tests.
 - [ ] Validate the complete restore flow on Windows 10 with real LocalMaxxer data before declaring the feature runtime-verified.
+
+- Restore transaction CI validation: run 53209018711 passed TypeScript type-check, production build, and all 18 automated tests. Windows runtime testing remains pending.
