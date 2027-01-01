@@ -93,3 +93,19 @@ Copy this template for every intentional code/behavior divergence:
 - **Validation:** GitHub Actions run 53060448118 passed all four backup tests, including snapshot contents, encrypted vault preservation, renderer preference filtering, symlink exclusion, checksum mismatch, retention and invalid IDs. No Windows runtime/GUI or restore test is claimed.
 - **Upstream re-review:** inspect upstream backup/export, chat persistence, vault, and restore implementations on every official update. Prefer upstream code when equivalent and compatible.
 - **Resolution/archive:** archive only after equivalent upstream recovery behavior is adopted, the fork-specific implementation is removed, and backup/restore integrity is verified.
+
+
+### DEV-2027-004 — Add non-destructive recovery preflight
+- **Status:** ACTIVE — restore-preparation capability; re-review on every official release and relevant upstream main update.
+- **Introduced:** 2027-01-02
+- **Local commit(s):** pending.
+- **Upstream baseline at introduction:** release `v0.4.0`; upstream `main` `e8f3840cabc71c52185e817070ef6dfb2c8b302d`.
+- **Affected files/paths:** `app/src/main/backups.ts`, `app/src/main/main.ts`, `app/src/renderer/api.ts`, `app/src/renderer/chat.ts`, `app/tests/backups.test.cjs`.
+- **Affected behavior:** adds a non-destructive restore preview that re-verifies snapshot bytes, restricts restore candidates to the explicit backup allowlist, checks duplicate/unsafe paths and encrypted-vault pair consistency, validates renderer preference data, and reports compatibility/recovery warnings in Settings.
+- **Reason for divergence:** restore must be preceded by a deterministic, integrity-checked preflight; an unchecked snapshot must never be eligible for destructive replacement.
+- **Technical reasoning:** the preview reuses the SHA-256 verifier and independently enforces the recovery allowlist before any restore implementation exists. It checks vault.bin and lock.json as an indivisible pair and rejects secure renderer keys from the plain localStorage payload. App-version differences are surfaced as warnings pending a formal migration policy.
+- **Alternatives considered:** enabling restore immediately was rejected until transactional staging, rollback journaling, and interrupted-operation recovery are implemented and tested. Trusting a valid checksum alone was rejected because a crafted manifest could contain paths outside the app's backup scope.
+- **Compatibility impact:** no live user data is modified; backup schema remains version 1. Existing backup creation and verification remain unchanged. A new preview IPC action is added.
+- **Validation:** deterministic tests cover valid preview, allowlist escape rejection, and incomplete vault-pair rejection. CI status pending at introduction; no Windows GUI/runtime test claimed.
+- **Upstream re-review:** inspect upstream backup/restore, vault, and persistence code on each official update.
+- **Resolution/archive:** pending equivalent upstream preflight or replacement by a compatible upstream implementation.
