@@ -21,6 +21,7 @@ import { PcOverlay } from './pcOverlay';
 import { Skills } from './skills';
 import { Vault, WipeJob, runPendingWipe, scheduleWipe, validPin } from './vault';
 import { VideoMaker, VideoToolResult } from './video';
+import { Diagnostics } from './diagnostics';
 
 runPendingWipe();
 
@@ -89,6 +90,7 @@ interface Settings {
   agentSearch?: SearchEngine;
   agentWorkspace?: string;
   maxSpeed?: boolean;
+  diagnosticsEnabled?: boolean;
 }
 
 function settingsFile(): string {
@@ -179,6 +181,7 @@ setInterval(() => {
   for (const [owner, b] of browsers) if (owner && owner !== viewing && !busy.has(owner) && b.idle() && Date.now() - b.used > 10 * 60_000) b.close();
 }, 60_000).unref();
 const vault = new Vault(() => app.getPath('userData'));
+const diagnostics = new Diagnostics();
 const BOOK = (): string => path.join(app.getPath('userData'), 'chats.json');
 
 function readBook(file: string): string | null {
@@ -474,22 +477,11 @@ function createWindow(): void {
     },
   });
   win.once('ready-to-show', () => win?.show());
-  const uiLog = path.join(app.getPath('userData'), 'ui.log');
-  try {
-    fsSync.writeFileSync(uiLog, '');
-  } catch {
-  }
-  const note = (line: string) => {
-    try {
-      fsSync.appendFileSync(uiLog, `[${new Date().toISOString()}] ${line}\n`);
-    } catch {
-    }
-  };
   win.webContents.on('console-message', (e) => {
-    if (e.level === 'warning' || e.level === 'error') note(`${e.level}: ${e.message} (${e.sourceId}:${e.lineNumber})`);
+    if (e.level === 'warning' || e.level === 'error') diagnostics.record(e.level === 'error' ? 'error' : 'warn', 'renderer', 'console_message', { message: e.message, source: path.basename(e.sourceId), line: e.lineNumber });
   });
-  win.webContents.on('render-process-gone', (_e, d) => note(`renderer gone: ${d.reason}`));
-  win.webContents.on('unresponsive', () => note('renderer unresponsive'));
+  win.webContents.on('render-process-gone', (_e, d) => diagnostics.record('error', 'renderer', 'process_gone', { reason: d.reason, exitCode: d.exitCode }));
+  win.webContents.on('unresponsive', () => diagnostics.record('error', 'renderer', 'unresponsive'));
   for (const b of browsers.values()) b.setHost(win);
   for (const ev of ['minimize', 'restore', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'] as const) win.on(ev as 'minimize', () => browsers.get(viewing)?.relayout());
   pcOverlay.setHost(win);
@@ -660,6 +652,10 @@ if (!gotLock) {
 
   app.whenReady().then(() => {
     settings = loadSettings();
+    diagnostics.initialize(app.getPath('userData'), settings.diagnosticsEnabled === true || process.env.LMX_DIAGNOSTICS === '1');
+    process.on('uncaughtExceptionMonitor', (error, origin) => diagnostics.record('error', 'process', 'uncaught_exception', { origin, error }));
+    process.on('unhandledRejection', (reason) => diagnostics.record('error', 'process', 'unhandled_rejection', { reason }));
+    diagnostics.record('info', 'application', 'app_ready', { packaged: app.isPackaged, platform: process.platform, arch: process.arch });
     protocol.handle('lmx', serveUI);
     videoMaker.init();
     ipcMain.handle('lmx:mediaUrl', (e, p: unknown) => (fromOurUI(e.senderFrame?.url) && typeof p === 'string' ? videoMaker.mediaUrl(ORIGIN, p) : null));
@@ -983,6 +979,18 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       }
       for (const b of browsers.values()) b.engine = settings.agentSearch ?? 'mixed';
       return { browser: settings.agentBrowser ?? 'hidden', search: settings.agentSearch ?? 'mixed', workspace: settings.agentWorkspace ?? defaultWorkspace() };
+    });
+
+    ipcMain.handle('lmx:diagnostics', (e, patch: unknown) => {
+      if (!fromOurUI(e.senderFrame?.url)) return null;
+      if (patch && typeof patch === 'object' && typeof (patch as { enabled?: unknown }).enabled === 'boolean') {
+        const enabled = (patch as { enabled: boolean }).enabled;
+        settings = { ...settings, diagnosticsEnabled: enabled };
+        saveSettings(settings);
+        if (!diagnostics.setEnabled(enabled)) return null;
+        diagnostics.record('info', 'diagnostics', enabled ? 'capture_enabled_by_user' : 'capture_disabled_by_user');
+      }
+      return diagnostics.status();
     });
 
     ipcMain.handle('lmx:perf', (e, patch: unknown) => {
