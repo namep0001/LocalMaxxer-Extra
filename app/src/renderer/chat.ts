@@ -1,4 +1,4 @@
-import { AgentSettings, Bench, DlState, HwReport, ModelRec, Plan, newId, on, request, send } from './api.js';
+import { AgentSettings, Bench, DiagnosticStatus, DlState, HwReport, ModelRec, Plan, newId, on, request, send } from './api.js';
 import { HubPick, bitsOf, fromDrive, hubId, inTurbo, tiers as sharedTiers, myTier, withBits } from './tiers.js';
 import { makerMark } from './maker.js';
 import { FileRef, drop as dropFiles, fileChip, forModel, fromDataUrl, ingest, missing as filesMissing, prefetch } from './files.js';
@@ -262,6 +262,8 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     void window.lmx.browserView(owner);
     panel.browser(browsers.get(owner) ?? { tabs: [], active: -1, busy: null });
   }
+  let diagStatus: DiagnosticStatus | null = null;
+  void window.lmx.diagnostics().then((s) => { diagStatus = s; });
   let maxSpeed = true;
   void window.lmx.perf().then((p) => {
     maxSpeed = p?.maxSpeed !== false;
@@ -2127,6 +2129,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     ['voice', 'mic', 'Voice'],
     ['agent', 'agent', 'Tools'],
     ['privacy', 'lock', 'Privacy & security'],
+    ['diagnostics', 'activity', 'Diagnostics & testing'],
     ['look', 'palette', 'Appearance'],
     ['chats', 'chat', 'Chats'],
     ['storage', 'folder', 'Storage'],
@@ -2515,6 +2518,35 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
         ),
         h('div', { class: 'card set-card danger-card' },
           setRow('Panic: erase everything', `Deletes every downloaded model, all chats and bots, the agent browser profile, settings and caches from this ${PC}, then restarts LocalMaxxer like new. Files made by AI models in your folders stay.`, h('button', { class: 'btn btn-sm btn-danger', type: 'button', disabled: answering(), onclick: () => void confirmPanic() }, icon('alert', 14), 'Erase everything')),
+        ),
+      ),
+      sec('diagnostics', 'activity', 'Diagnostics & testing',
+        h('div', { class: 'card set-card' },
+          setRow('Diagnostic capture', 'Off by default. Enable it when testing a milestone to record structured errors, renderer failures and application events. Prompts, conversations, document contents and credentials are excluded or redacted.', h('button', {
+            class: `switch ${diagStatus?.enabled ? 'on' : ''}`, role: 'switch', 'aria-checked': String(!!diagStatus?.enabled), type: 'button',
+            onclick: async () => {
+              const next = await window.lmx.diagnostics({ enabled: !diagStatus?.enabled });
+              if (!next) { toast('Could not change diagnostic capture.'); return; }
+              diagStatus = next;
+              renderModels();
+              toast(next.enabled ? 'Diagnostic capture enabled.' : 'Diagnostic capture disabled.');
+            },
+          }, h('span', { class: 'knob' }))),
+          setRow('Log storage', diagStatus ? `${(diagStatus.totalBytes / 1_000_000).toFixed(2)} MB of 20 MB · ${diagStatus.fileCount} files · ${diagStatus.droppedEvents} dropped events` : 'Loading diagnostic status…', h('button', {
+            class: 'btn btn-sm btn-ghost', type: 'button', disabled: !diagStatus?.directory,
+            onclick: async () => {
+              const result = await window.lmx.diagnostics({ openFolder: true });
+              if (result?.actionError) toast(`Could not open log folder: ${result.actionError}`);
+            },
+          }, icon('folder', 14), 'Open folder')),
+          setRow('Export diagnostic log', 'Exports the retained, sanitized JSONL events as one GitHub-friendly file. The logger enforces a 20 MB total limit.', h('button', {
+            class: 'btn btn-sm btn-ghost', type: 'button', disabled: !diagStatus?.fileCount,
+            onclick: async () => {
+              const result = await window.lmx.diagnostics({ export: true });
+              if (result?.exportedPath) toast('Diagnostic log exported.');
+              else if (result?.exportError) toast(result.exportError);
+            },
+          }, icon('download', 14), 'Export JSONL')),
         ),
       ),
       sec('look', 'palette', 'Appearance',
