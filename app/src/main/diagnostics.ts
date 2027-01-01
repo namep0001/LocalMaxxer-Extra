@@ -135,6 +135,30 @@ export class Diagnostics {
     }
   }
 
+  exportTo(targetPath: string): boolean {
+    if (!this.directory) return false;
+    const temporary = `${targetPath}.tmp`;
+    try {
+      const files = this.files();
+      const total = files.reduce((sum, file) => sum + safeStat(file), 0);
+      if (total > MAX_TOTAL_BYTES) return false;
+      const chunks = files.map((file) => fs.readFileSync(file));
+      const bundle = Buffer.concat(chunks);
+      if (bundle.length > MAX_TOTAL_BYTES) return false;
+      fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+      fs.writeFileSync(temporary, bundle, { flag: 'w' });
+      if (safeStat(temporary) !== bundle.length) {
+        fs.rmSync(temporary, { force: true });
+        return false;
+      }
+      fs.renameSync(temporary, targetPath);
+      return true;
+    } catch {
+      try { fs.rmSync(temporary, { force: true }); } catch { /* best-effort cleanup */ }
+      return false;
+    }
+  }
+
   status(): DiagnosticStatus {
     const files = this.files();
     const stats = files.map((file) => ({ file: path.basename(file), size: safeStat(file), mtime: safeMtime(file) }));
