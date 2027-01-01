@@ -111,7 +111,7 @@ These commands have not been executed in this remote repository editing session.
 - [x] Add Settings controls for create, list, verify and open folder.
 - [x] Add deterministic backup tests and include them in CI.
 - [x] Confirm CI passes the combined diagnostics and backup test suites (run 53060448118: typecheck, build, 9 tests passed).
-- [ ] Implement restore preview, compatibility validation, pre-restore safety snapshot and rollback.
+- [x] Implement non-destructive restore preview, SHA-256 re-verification, allowlist enforcement, renderer preference validation, and encrypted-vault pair checks.\n- [ ] Implement pre-restore safety snapshot, transactional replacement, durable rollback journal, and interrupted-restore recovery.
 - [ ] Simulate interrupted restore and corrupted/missing backup files.
 
 
@@ -122,3 +122,14 @@ These commands have not been executed in this remote repository editing session.
 - Unit tests: 9 passed, 0 failed.
 - Test environment: GitHub-hosted Ubuntu runner, Node.js 22.
 - Windows 10 GUI/runtime validation remains pending and is intentionally deferred to a user-selected milestone test.
+
+
+## Restore Preflight Milestone — 2027-01-02
+- [x] Add a read-only preview action for each backup.
+- [x] Re-verify every snapshot file before preview.
+- [x] Reject duplicate paths, unsafe paths, and payload files outside the backup allowlist.
+- [x] Require encrypted vault and lock files to be present together and match the manifest flag.
+- [x] Validate renderer preference JSON and reject secure-vault keys in the plain snapshot.
+- [x] Surface app-version, vault/PIN, renderer-preference, and chat-fallback warnings.
+- [x] Add automated tests for valid preview and malformed backup rejection.
+- [ ] Implement transactional restore and rollback; restore remains disabled until this is complete.
