@@ -76,3 +76,20 @@ Copy this template for every intentional code/behavior divergence:
 - **Validation:** source-level inspection performed. GitHub Actions typecheck/build workflow added. No CI result or runtime test is claimed yet. Rotation, redaction, export, and toggle behavior require automated and later user milestone validation.
 - **Upstream re-review:** inspect upstream diagnostics/logging, Electron IPC, renderer settings, and build workflows on every official update. Prefer upstream implementation if equivalent and compatible.
 - **Resolution/archive:** archive only after upstream provides equivalent bounded opt-in diagnostics, the fork implementation is removed, and export/rotation/privacy behavior is verified.
+
+
+### DEV-2027-003 — Add versioned local backup snapshots and integrity verification
+- **Status:** ACTIVE — fork-specific recovery capability; re-review on every official release and relevant upstream main update.
+- **Introduced:** 2027-01-01
+- **Local commit(s):** development branch commits beginning with `f87232e`; implementation spans subsequent commits in this milestone.
+- **Upstream baseline at introduction:** release `v0.4.0`; upstream `main` `e8f3840cabc71c52185e817070ef6dfb2c8b302d`.
+- **Affected files/paths:** `app/src/main/backups.ts`, `app/src/main/main.ts`, `app/src/main/preload.ts`, `app/src/renderer/api.ts`, `app/src/renderer/chat.ts`, `app/tests/backups.test.cjs`, `app/package.json`, `.github/workflows/validate-app.yml`, `docs/TESTING_AND_DIAGNOSTICS.md`, `PROJECT_STATUS.md`.
+- **Affected behavior:** creates local versioned snapshots of user data, verifies file integrity, lists recent snapshots, and exposes backup controls in Settings.
+- **Reason for divergence:** the user requires substantial local backup and recovery capabilities to support milestone-only testing and make failures recoverable without frequent manual intervention.
+- **Technical reasoning:** a main-process BackupManager owns filesystem access. It stages snapshots in a temporary directory, copies only an explicit allowlist, writes a manifest with SHA-256 checksums, and renames the staging directory only after successful completion. Encrypted vault and lock files are copied unchanged. Renderer preferences are passed through the trusted IPC bridge; model weights and caches are excluded to control storage use.
+- **Evidence:** `app/src/main/backups.ts`; `lmx:backup` handler in `app/src/main/main.ts`; Settings → Backups & recovery in `app/src/renderer/chat.ts`; `app/tests/backups.test.cjs`.
+- **Alternatives considered:** copying the entire user-data directory was rejected because it includes caches, model-related data, diagnostics and files that should not be part of a user-data recovery snapshot. Synchronous copy operations were rejected because large attachments could block the UI. A new archive dependency was rejected for this first snapshot format.
+- **Compatibility impact:** no live data schema or app-lock format changes. Snapshot schema version is 1. New local storage location is `userData/backups/`. Current implementation creates and verifies snapshots; it does not restore or overwrite live data.
+- **Validation:** automated test cases added for snapshot contents, encrypted vault preservation, renderer preference filtering, symlink exclusion, checksum mismatch, retention and invalid IDs. CI execution is pending; no runtime GUI test is claimed.
+- **Upstream re-review:** inspect upstream backup/export, chat persistence, vault, and restore implementations on every official update. Prefer upstream code when equivalent and compatible.
+- **Resolution/archive:** archive only after equivalent upstream recovery behavior is adopted, the fork-specific implementation is removed, and backup/restore integrity is verified.
