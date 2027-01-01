@@ -47,7 +47,7 @@ Identified commands:
 - `cd engine && cargo test`
 - Windows packaging: `powershell -ep bypass -file scripts\\package-windows.ps1`
 
-These commands have not been executed in this remote repository editing session. No build, runtime, or GUI test result is claimed. Current changes are documentation/configuration only and remain unverified by a local build.
+The GitHub Actions workflow runs `npm ci`, main/renderer typecheck, build, and all Node unit tests on Node.js 22. The latest run validates the current development branch on Ubuntu. Cargo checks and Windows packaging/runtime/GUI validation have not been executed in this remote editing session.
 
 ## Pending Work
 - [x] Read project instructions and planning documents.
@@ -60,7 +60,8 @@ These commands have not been executed in this remote repository editing session.
 - [x] Prepare upstream monitor workflow on development branch.
 - [ ] Verify updater UI behavior after the update source is disabled.
 - [ ] Authorize and merge the upstream monitor workflow into `main` to activate its daily schedule.
-- [ ] Implement and test diagnostic mode, rotating log collector, backup/restore controls, and export bundle.
+- [x] Implement opt-in diagnostic mode, bounded rotating log collector, backup creation/verification, and restore preflight.
+- [ ] Implement transactional restore, rollback journal, and interrupted-restore recovery.
 - [ ] Verify the upstream monitor workflow through a manual dispatch.
 - [ ] Verify clean baseline build on the user's fixed Windows environment.
 - [ ] Trace task persistence, MaxxBot run storage, and restart recovery in detail.
@@ -116,10 +117,10 @@ These commands have not been executed in this remote repository editing session.
 
 
 ## Latest Validation
-- **CI run:** [Validate application #53060448118](https://github.com/namep0001/LocalMaxxer-Extra/actions/runs/53060448118) — success.
+- **CI run:** [Validate application #53204942409](https://github.com/namep0001/LocalMaxxer-Extra/actions/runs/53204942409) — success on exact branch head `9455066c63c145193561bdd34fffd3c6d0f8be57`.
 - Typecheck: passed.
 - Build: passed.
-- Unit tests: 9 passed, 0 failed.
+- Unit tests: 13 passed, 0 failed.
 - Test environment: GitHub-hosted Ubuntu runner, Node.js 22.
 - Windows 10 GUI/runtime validation remains pending and is intentionally deferred to a user-selected milestone test.
 
@@ -132,4 +133,5 @@ These commands have not been executed in this remote repository editing session.
 - [x] Validate renderer preference JSON and reject secure-vault keys in the plain snapshot.
 - [x] Surface app-version, vault/PIN, renderer-preference, and chat-fallback warnings.
 - [x] Add automated tests for valid preview and malformed backup rejection.
+- [x] Implement component-by-component symlink rejection during backup verification to prevent parent-directory link traversal.
 - [ ] Implement transactional restore and rollback; restore remains disabled until this is complete.

@@ -215,3 +215,20 @@ The current backup feature is a local recovery foundation, not a complete restor
 - Backup tests cover manifest creation, encrypted vault preservation, renderer settings filtering, excluded data, symlink skipping, SHA-256 tamper detection, retention, and invalid identifiers.
 
 This validates the Linux Node 22 application TypeScript build and deterministic unit tests. It does not establish Windows GUI/runtime correctness or validate restore, which remains unimplemented.
+
+
+## 12. Restore preflight — 2027-01-02
+
+The Settings page now exposes a read-only **Preview** action for each snapshot. Preview performs a fresh SHA-256 verification, rejects duplicate or unsafe paths, enforces the same explicit recovery allowlist as snapshot creation, checks that `vault.bin` and `lock.json` are a consistent pair, and validates the renderer preference JSON before showing a preflight result.
+
+Verification walks each path component with `lstat`. A symlinked parent directory is rejected, even when the final file itself appears to be a regular file. This prevents a crafted backup tree from redirecting reads outside the snapshot directory.
+
+Preview warnings identify:
+- app-version mismatch requiring compatibility review;
+- the PIN/vault state that would accompany a future restore;
+- renderer preferences that would need replacement rather than a merge;
+- absence of both the primary chat database and its fallback.
+
+Preview does not modify live application data. Restore remains disabled until pre-restore safety snapshots, staged replacement, a durable transaction journal, rollback, and interrupted-operation recovery are implemented.
+
+**Validation:** [CI run 53204942409](https://github.com/namep0001/LocalMaxxer-Extra/actions/runs/53204942409) passed typecheck, build, and 13 unit tests on Ubuntu/Node 22. Windows runtime testing remains pending.
