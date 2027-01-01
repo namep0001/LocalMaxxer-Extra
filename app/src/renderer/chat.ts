@@ -2601,7 +2601,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
                 }
                 const preview = result.preview;
                 const warning = preview.warnings.length ? ` · ${preview.warnings.length} review note(s)` : '';
-                toast(`Preflight passed · ${preview.fileCount} files · ${(preview.totalBytes / 1_000_000).toFixed(2)} MB${warning}. Restore is still disabled.`);
+                toast(`Preflight passed · ${preview.fileCount} files · ${(preview.totalBytes / 1_000_000).toFixed(2)} MB${warning}. Restore is available; it creates a safety backup before restarting the app.`);
               },
             }, icon('scan-search', 14), 'Preview'),
             h('button', {
