@@ -213,18 +213,29 @@ export class Diagnostics {
     for (let index = MAX_FILES - 1; index >= 1; index--) {
       const source = path.join(this.directory, index === 1 ? 'events.jsonl' : 'events.' + (index - 1) + '.jsonl');
       const target = path.join(this.directory, 'events.' + index + '.jsonl');
-      fs.rmSync(target, { force: true });
+      if (fs.existsSync(target)) {
+        this.droppedEvents += this.countEvents(target);
+        fs.rmSync(target, { force: true });
+      }
       if (fs.existsSync(source)) fs.renameSync(source, target);
     }
   }
+  private countEvents(file: string): number {
+    try {
+      return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).length;
+    } catch {
+      return 0;
+    }
+  }
+
   private prune(incomingBytes = 0): void {
     let files = this.files();
     while (files.length >= MAX_FILES || this.totalBytes() + incomingBytes > MAX_TOTAL_BYTES) {
       const oldest = files.shift();
       if (!oldest) break;
       try {
+        this.droppedEvents += this.countEvents(oldest);
         fs.rmSync(oldest, { force: true });
-        this.droppedEvents += 1;
       } catch {
         break;
       }
