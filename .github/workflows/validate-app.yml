@@ -44,3 +44,6 @@ jobs:
 
       - name: Build main and renderer
         run: npm run build
+
+      - name: Test diagnostic rotation, redaction and export
+        run: node --test tests/diagnostics.test.cjs
