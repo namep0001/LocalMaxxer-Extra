@@ -105,6 +105,24 @@ export interface DiagnosticStatus {
   actionError?: string | null;
 }
 
+export interface BackupSummary {
+  id: string;
+  createdAt: string;
+  totalBytes: number;
+  fileCount: number;
+  containsEncryptedVault: boolean;
+  verified?: boolean;
+  error?: string;
+  retentionWarning?: string;
+}
+
+export interface BackupResult {
+  ok: boolean;
+  backup?: BackupSummary;
+  backups?: BackupSummary[];
+  error?: string | null;
+}
+
 export interface LmxBridge {
   skills(): Promise<Skill[] | null>;
   skillPick(): Promise<string[] | null>;
@@ -130,6 +148,7 @@ export interface LmxBridge {
   chooseWorkspace(): Promise<string | null>;
   perf(patch?: { maxSpeed?: boolean; later?: boolean }): Promise<{ maxSpeed: boolean } | null>;
   diagnostics(patch?: { enabled?: boolean; openFolder?: boolean; export?: boolean }): Promise<DiagnosticStatus | null>;
+  backup(request: { action: 'list' | 'create' | 'openFolder' } | { action: 'verify'; id: string }): Promise<BackupResult | null>;
   showAgentBrowser(): Promise<boolean>;
   keepAwake(on: boolean): Promise<boolean>;
   hubSearch(q: string): Promise<{ hits?: HubHit[]; error?: string } | null>;
