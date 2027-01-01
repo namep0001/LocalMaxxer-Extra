@@ -2590,6 +2590,19 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
                 toast(result?.ok ? 'Backup integrity verified.' : result?.error ?? 'Backup verification failed.');
               },
             }, icon('shield-check', 14), 'Verify'),
+            h('button', {
+              class: 'btn btn-sm btn-ghost', type: 'button',
+              onclick: async () => {
+                const result = await window.lmx.backup({ action: 'preview', id: backup.id });
+                if (!result?.ok || !result.preview) {
+                  toast(result?.error ?? 'Recovery preview failed.');
+                  return;
+                }
+                const preview = result.preview;
+                const warning = preview.warnings.length ? ` · ${preview.warnings.length} review note(s)` : '';
+                toast(`Preflight passed · ${preview.fileCount} files · ${(preview.totalBytes / 1_000_000).toFixed(2)} MB${warning}. Restore is still disabled.`);
+              },
+            }, icon('scan-search', 14), 'Preview'),
           )) : [h('div', { class: 'set-note' }, backupSummaries.length === 0 ? 'No recovery snapshots found.' : '')]),
           setRow('Backup folder', 'Open the local snapshots folder.', h('button', {
             class: 'btn btn-sm btn-ghost', type: 'button',
