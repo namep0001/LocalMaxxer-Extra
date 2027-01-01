@@ -1,0 +1,46 @@
+name: Validate application
+
+on:
+  push:
+    branches:
+      - "development/**"
+      - "feature/**"
+      - "upstream-review/**"
+  pull_request:
+    branches:
+      - main
+      - "development/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app-typescript:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Type-check main and renderer
+        run: npm run typecheck
+
+      - name: Build main and renderer
+        run: npm run build
