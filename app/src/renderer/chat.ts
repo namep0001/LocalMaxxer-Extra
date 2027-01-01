@@ -2575,7 +2575,6 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
               renderModels();
             },
           }, icon('save', 14), backupBusy ? 'Creating…' : 'Create backup')),
-          backupSummaries.length ? ...[] : null,
           ...(backupSummaries.length ? backupSummaries.map((backup) => setRow(
             new Date(backup.createdAt).toLocaleString(),
             `${(backup.totalBytes / 1_000_000).toFixed(2)} MB · ${backup.fileCount} files${backup.containsEncryptedVault ? ' · encrypted vault included' : ''}`,
