@@ -144,3 +144,22 @@ test('restore preview rejects an incomplete encrypted vault pair', async () => {
     f.cleanup();
   }
 });
+
+test('verification rejects a symlinked parent directory inside a snapshot', async () => {
+  const f = fixture();
+  try {
+    const source = path.join(f.root, 'attachments');
+    fs.mkdirSync(source, { recursive: true });
+    fs.writeFileSync(path.join(source, 'payload.bin'), 'known-payload');
+    const backup = await f.manager.create();
+    const snapshot = path.join(f.root, 'backups', backup.id);
+    fs.rmSync(path.join(snapshot, 'attachments'), { recursive: true, force: true });
+    const outside = path.join(f.root, 'outside');
+    fs.mkdirSync(outside);
+    fs.writeFileSync(path.join(outside, 'payload.bin'), 'known-payload');
+    fs.symlinkSync(outside, path.join(snapshot, 'attachments'), 'dir');
+    await assert.rejects(() => f.manager.verify(backup.id), /integrity check failed/);
+  } finally {
+    f.cleanup();
+  }
+});
