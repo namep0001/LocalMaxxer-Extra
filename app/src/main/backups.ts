@@ -168,12 +168,23 @@ export class BackupManager {
     if (!manifest) throw new Error('Backup manifest is missing or invalid.');
     const directory = path.join(this.root(), id);
     let totalBytes = 0;
+    const seen = new Set<string>();
     for (const file of manifest.files) {
-      if (!safeRelative(file.path)) throw new Error('Backup contains an unsafe file path.');
-      const target = path.resolve(directory, file.path);
-      if (!target.startsWith(directory + path.sep)) throw new Error('Backup contains an unsafe file path.');
-      const stat = await fs.promises.lstat(target);
-      if (stat.isSymbolicLink() || !stat.isFile() || stat.size !== file.size || await hashFile(target) !== file.sha256) throw new Error('Backup integrity check failed for ' + file.path + '.');
+      const relative = file.path.replace(/\\/g, '/');
+      if (!safeRelative(relative) || seen.has(relative) || !Number.isSafeInteger(file.size) || file.size < 0 || !/^[a-f0-9]{64}$/i.test(file.sha256)) {
+        throw new Error('Backup contains invalid file metadata or an unsafe path.');
+      }
+      seen.add(relative);
+      const parts = relative.split('/');
+      let current = directory;
+      let stat: fs.Stats | undefined;
+      for (let index = 0; index < parts.length; index++) {
+        current = path.join(current, parts[index]);
+        stat = await fs.promises.lstat(current);
+        if (stat.isSymbolicLink()) throw new Error('Backup integrity check failed for ' + relative + '.');
+        if (index < parts.length - 1 && !stat.isDirectory()) throw new Error('Backup integrity check failed for ' + relative + '.');
+      }
+      if (!stat?.isFile() || stat.size !== file.size || await hashFile(current) !== file.sha256) throw new Error('Backup integrity check failed for ' + relative + '.');
       totalBytes += stat.size;
     }
     if (totalBytes !== manifest.totalBytes || totalBytes > MAX_BACKUP_BYTES) throw new Error('Backup manifest size does not match its contents.');
@@ -241,7 +252,7 @@ export class BackupManager {
       containsEncryptedVault: verified.containsEncryptedVault,
       files: files.sort((a, b) => a.localeCompare(b)),
       rendererPreferenceCount,
-      compatible: true,
+      compatible: manifest.appVersion === this.appVersion(),
       warnings,
     };
   }
