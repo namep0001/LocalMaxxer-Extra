@@ -97,3 +97,50 @@ test('rejects invalid backup identifiers and ignores non-lmx renderer keys', asy
     f.cleanup();
   }
 });
+
+test('restore preview verifies allowlisted contents and reports vault implications', async () => {
+  const f = fixture();
+  try {
+    fs.writeFileSync(path.join(f.root, 'settings.json'), '{"theme":"dark"}');
+    fs.writeFileSync(path.join(f.root, 'vault.bin'), 'encrypted');
+    fs.writeFileSync(path.join(f.root, 'lock.json'), '{"v":1}');
+    const backup = await f.manager.create({ 'lmx.theme': 'dark', 'lmx.scale': '1' });
+    const preview = await f.manager.preview(backup.id);
+    assert.equal(preview.compatible, true);
+    assert.equal(preview.containsEncryptedVault, true);
+    assert.equal(preview.rendererPreferenceCount, 2);
+    assert.ok(preview.warnings.some((warning) => warning.includes('PIN and vault contents')));
+    assert.ok(preview.files.includes('vault.bin'));
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('restore preview rejects paths outside the recovery allowlist', async () => {
+  const f = fixture();
+  try {
+    const backup = await f.manager.create();
+    const directory = path.join(f.root, 'backups', backup.id);
+    const manifestPath = path.join(directory, 'manifest.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const payload = Buffer.from('unexpected');
+    fs.writeFileSync(path.join(directory, 'outside.txt'), payload);
+    manifest.files.push({ path: 'outside.txt', size: payload.length, sha256: require('node:crypto').createHash('sha256').update(payload).digest('hex') });
+    manifest.totalBytes += payload.length;
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+    await assert.rejects(() => f.manager.preview(backup.id), /outside the recovery allowlist/);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test('restore preview rejects an incomplete encrypted vault pair', async () => {
+  const f = fixture();
+  try {
+    fs.writeFileSync(path.join(f.root, 'vault.bin'), 'encrypted');
+    const backup = await f.manager.create();
+    await assert.rejects(() => f.manager.preview(backup.id), /incomplete or inconsistent encrypted-vault pair/);
+  } finally {
+    f.cleanup();
+  }
+});
