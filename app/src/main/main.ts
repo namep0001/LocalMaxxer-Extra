@@ -22,6 +22,7 @@ import { Skills } from './skills';
 import { Vault, WipeJob, runPendingWipe, scheduleWipe, validPin } from './vault';
 import { VideoMaker, VideoToolResult } from './video';
 import { Diagnostics } from './diagnostics';
+import { BackupManager } from './backups';
 
 runPendingWipe();
 
@@ -182,6 +183,7 @@ setInterval(() => {
 }, 60_000).unref();
 const vault = new Vault(() => app.getPath('userData'));
 const diagnostics = new Diagnostics();
+const backups = new BackupManager(() => app.getPath('userData'), () => version());
 const BOOK = (): string => path.join(app.getPath('userData'), 'chats.json');
 
 function readBook(file: string): string | null {
@@ -1008,6 +1010,40 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
         return { ...diagnostics.status(), exportedPath: ok ? picked.filePath : null, exportError: ok ? null : 'The diagnostic export could not be written.' };
       }
       return diagnostics.status();
+    });
+
+    ipcMain.handle('lmx:backup', async (e, request: unknown) => {
+      if (!fromOurUI(e.senderFrame?.url) || !request || typeof request !== 'object') return { ok: false, error: 'Invalid request.' };
+      const req = request as { action?: unknown; id?: unknown; snapshot?: unknown };
+      if (vault.state().enabled && !vault.state().unlocked) return { ok: false, error: 'Unlock the app before creating or verifying backups.' };
+      if (req.action === 'list') return { ok: true, backups: backups.list() };
+      if (req.action === 'openFolder') {
+        const directory = path.join(app.getPath('userData'), 'backups');
+        fsSync.mkdirSync(directory, { recursive: true });
+        const error = await shell.openPath(directory);
+        return { ok: !error, error: error || null };
+      }
+      if (req.action === 'create') {
+        try {
+          const backup = await backups.create(req.snapshot);
+          diagnostics.record('info', 'backup', 'backup_created', { backupId: backup.id, totalBytes: backup.totalBytes, fileCount: backup.fileCount });
+          return { ok: true, backup, backups: backups.list() };
+        } catch (error) {
+          diagnostics.record('error', 'backup', 'backup_creation_failed', { error });
+          return { ok: false, error: error instanceof Error ? error.message : 'Backup creation failed.' };
+        }
+      }
+      if (req.action === 'verify' && typeof req.id === 'string') {
+        try {
+          const backup = await backups.verify(req.id);
+          diagnostics.record('info', 'backup', 'backup_verified', { backupId: backup.id, totalBytes: backup.totalBytes });
+          return { ok: true, backup };
+        } catch (error) {
+          diagnostics.record('warn', 'backup', 'backup_verification_failed', { backupId: req.id, error });
+          return { ok: false, error: error instanceof Error ? error.message : 'Backup verification failed.' };
+        }
+      }
+      return { ok: false, error: 'Unsupported backup action.' };
     });
 
     ipcMain.handle('lmx:perf', (e, patch: unknown) => {
