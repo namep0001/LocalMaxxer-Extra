@@ -101,3 +101,49 @@ Every milestone report must distinguish:
 - **Unverified:** behavior requiring a later test or unavailable environment.
 
 Do not claim that a build, runtime, GUI, backup restore, or recovery path passed unless it was actually executed.
+
+
+## 9. Implemented diagnostic foundation — Milestone 1
+
+The first diagnostic implementation is present on the development branch.
+
+### Implemented
+- Main-process structured JSON Lines event logger at `app/src/main/diagnostics.ts`.
+- Capture is disabled by default. It can be enabled in Settings → Diagnostics & testing, or for a developer session with `LMX_DIAGNOSTICS=1`.
+- The setting is persisted in the existing application settings file.
+- Main-process uncaught-exception monitor and unhandled-rejection capture.
+- Renderer console warnings/errors, renderer crashes and unresponsive events.
+- Timestamp, severity, subsystem, event name, optional correlation ID, duration and result fields.
+- Recursive allowlist-style structure limits and key-based secret/content redaction.
+- Log rotation using five files of up to 4 MB each; total retained event data is capped at 20,000,000 bytes (20 MB), below the 25 MB project limit.
+- Per-event size cap of 16 KB; oversized events are replaced with a truncation record.
+- Settings controls to enable/disable capture, open the local diagnostics folder, and export retained logs as one UTF-8 `.jsonl` file.
+- Git ignore rules exclude the local diagnostics folder and exported test artifacts.
+
+### Current limitations
+- This milestone does not yet instrument every engine request, tool execution, download, backup, migration, or agent operation. Correlation IDs and operation-level instrumentation will be added incrementally.
+- Dropped-event counts are currently process-local and reset on restart; the JSONL event history itself is retained.
+- Export is a plain JSONL file, not a compressed archive. It is intentionally easy to inspect and attach to a GitHub issue.
+- Backup creation, backup manifests, retention policy, restore preview, and recovery testing are not implemented yet.
+- No UI controls for verbose subsystem traces or clearing logs have been added yet.
+- The logger's existence and source-level limits have been inspected, but no runtime rotation, redaction, or export test has yet been executed.
+
+### Privacy behavior
+Do not pass prompts, conversation bodies, document text, model output, shell command contents, API credentials, cookies, or authorization headers into diagnostic events. Log operation identifiers, state transitions, sanitized error metadata, timings, and outcome codes. Treat stack traces as sensitive diagnostic material and inspect the exported file before sharing it.
+
+### Required verification matrix
+| Scenario | Expected result | Evidence status |
+|---|---|---|
+| Capture disabled on first run | No event file is written | Source-inspected; runtime pending |
+| Enable capture in settings | Setting persists and a session event is written | Source-inspected; runtime pending |
+| Disable capture | Disable event is written, then further events stop | Source-inspected; runtime pending |
+| Renderer warning/error | Sanitized JSONL event is appended | Source-inspected; runtime pending |
+| Renderer crash/unresponsive | Error event is appended | Source-inspected; runtime pending |
+| Secret-like object keys | Values are replaced with `[REDACTED]` | Source-inspected; runtime pending |
+| Event larger than 16 KB | Event details are truncated | Source-inspected; runtime pending |
+| Log segment exceeds 4 MB | Rotation occurs | Source-inspected; runtime pending |
+| Total log exceeds budget | Oldest segments are pruned before append | Source-inspected; runtime pending |
+| Export | One valid JSONL file is saved within the size cap | Source-inspected; runtime pending |
+| Export cancellation | No file is written and application state is unchanged | Source-inspected; runtime pending |
+
+A CI workflow now runs the app TypeScript typecheck and build for development branches. A green CI run is still required before this milestone can be marked build-validated.
