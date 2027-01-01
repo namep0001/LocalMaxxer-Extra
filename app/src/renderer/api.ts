@@ -100,6 +100,9 @@ export interface DiagnosticStatus {
   newestFile: string | null;
   droppedEvents: number;
   maxBytes: number;
+  exportedPath?: string | null;
+  exportError?: string | null;
+  actionError?: string | null;
 }
 
 export interface LmxBridge {
@@ -126,7 +129,7 @@ export interface LmxBridge {
   agentSettings(patch?: Partial<AgentSettings>): Promise<AgentSettings | null>;
   chooseWorkspace(): Promise<string | null>;
   perf(patch?: { maxSpeed?: boolean; later?: boolean }): Promise<{ maxSpeed: boolean } | null>;
-  diagnostics(patch?: { enabled: boolean }): Promise<DiagnosticStatus | null>;
+  diagnostics(patch?: { enabled?: boolean; openFolder?: boolean; export?: boolean }): Promise<DiagnosticStatus | null>;
   showAgentBrowser(): Promise<boolean>;
   keepAwake(on: boolean): Promise<boolean>;
   hubSearch(q: string): Promise<{ hits?: HubHit[]; error?: string } | null>;
