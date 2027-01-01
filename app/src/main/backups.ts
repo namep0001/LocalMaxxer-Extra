@@ -189,7 +189,7 @@ export class BackupManager {
     const seen = new Set<string>();
     const files: string[] = [];
     for (const entry of manifest.files) {
-      const relative = entry.path.replace(/\\\\/g, '/');
+      const relative = entry.path.replace(/\\/g, '/');
       if (!safeRelative(relative) || seen.has(relative)) throw new Error('Backup contains an unsafe or duplicate file path.');
       seen.add(relative);
       const allowed = allowedRootFiles.has(relative)
