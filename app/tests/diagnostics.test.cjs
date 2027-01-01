@@ -53,7 +53,7 @@ test('structured events redact sensitive keys and local home paths', () => {
     assert.match(raw, /\[REDACTED\]/);
     assert.match(raw, /\[HOME\]/);
     assert.match(raw, /visible/);
-    const events = raw.trim().split('\\n').map((line) => JSON.parse(line));
+    const events = raw.trim().split('\n').map((line) => JSON.parse(line));
     assert.ok(events.some((event) => event.event === 'redaction'));
   } finally {
     f.cleanup();
@@ -66,7 +66,7 @@ test('oversized event details are replaced with a bounded truncation record', ()
     f.diagnostics.record('warn', 'test', 'oversized', {
       values: Array.from({ length: 30 }, () => 'x'.repeat(1200)),
     });
-    const lines = fs.readFileSync(path.join(f.directory, 'events.jsonl'), 'utf8').trim().split('\\n');
+    const lines = fs.readFileSync(path.join(f.directory, 'events.jsonl'), 'utf8').trim().split('\n');
     const line = lines[lines.length - 1];
     const event = JSON.parse(line);
     assert.equal(event.details.truncated, true);
