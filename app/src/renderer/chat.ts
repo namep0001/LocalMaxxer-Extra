@@ -1,4 +1,4 @@
-import { AgentSettings, Bench, DiagnosticStatus, DlState, HwReport, ModelRec, Plan, newId, on, request, send } from './api.js';
+import { AgentSettings, BackupSummary, Bench, DiagnosticStatus, DlState, HwReport, ModelRec, Plan, newId, on, request, send } from './api.js';
 import { HubPick, bitsOf, fromDrive, hubId, inTurbo, tiers as sharedTiers, myTier, withBits } from './tiers.js';
 import { makerMark } from './maker.js';
 import { FileRef, drop as dropFiles, fileChip, forModel, fromDataUrl, ingest, missing as filesMissing, prefetch } from './files.js';
@@ -263,8 +263,14 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     panel.browser(browsers.get(owner) ?? { tabs: [], active: -1, busy: null });
   }
   let diagStatus: DiagnosticStatus | null = null;
+  let backupSummaries: BackupSummary[] = [];
+  let backupBusy = false;
   void window.lmx.diagnostics().then((s) => {
     diagStatus = s;
+    if (view === 'models' && page === 'app') renderModels();
+  });
+  void window.lmx.backup({ action: 'list' }).then((r) => {
+    if (r?.ok) backupSummaries = r.backups ?? [];
     if (view === 'models' && page === 'app') renderModels();
   });
   let maxSpeed = true;
@@ -2133,6 +2139,7 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
     ['agent', 'agent', 'Tools'],
     ['privacy', 'lock', 'Privacy & security'],
     ['diagnostics', 'activity', 'Diagnostics & testing'],
+    ['backups', 'archive', 'Backups & recovery'],
     ['look', 'palette', 'Appearance'],
     ['chats', 'chat', 'Chats'],
     ['storage', 'folder', 'Storage'],
@@ -2550,6 +2557,41 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
               else if (result?.exportError) toast(result.exportError);
             },
           }, icon('download', 14), 'Export JSONL')),
+        ),
+      ),
+      sec('backups', 'archive', 'Backups & recovery',
+        h('div', { class: 'card set-card' },
+          setRow('Create recovery snapshot', 'Backs up chats, app settings, encrypted vault files, attachments, Skills and renderer preferences. Model files and caches are excluded. Each snapshot is capped at 512 MB; the three newest are retained.', h('button', {
+            class: 'btn btn-sm btn-ghost', type: 'button', disabled: backupBusy,
+            onclick: async () => {
+              backupBusy = true;
+              renderModels();
+              const result = await window.lmx.backup({ action: 'create', snapshot: store.plainSnapshot() });
+              backupBusy = false;
+              if (result?.ok && result.backup) {
+                backupSummaries = result.backups ?? [result.backup, ...backupSummaries].slice(0, 3);
+                toast(`Recovery snapshot created · ${(result.backup.totalBytes / 1_000_000).toFixed(2)} MB.`);
+              } else toast(result?.error ?? 'Could not create a recovery snapshot.');
+              renderModels();
+            },
+          }, icon('save', 14), backupBusy ? 'Creating…' : 'Create backup')),
+          backupSummaries.length ? ...[] : null,
+          ...(backupSummaries.length ? backupSummaries.map((backup) => setRow(
+            new Date(backup.createdAt).toLocaleString(),
+            `${(backup.totalBytes / 1_000_000).toFixed(2)} MB · ${backup.fileCount} files${backup.containsEncryptedVault ? ' · encrypted vault included' : ''}`,
+            h('button', {
+              class: 'btn btn-sm btn-ghost', type: 'button',
+              onclick: async () => {
+                const result = await window.lmx.backup({ action: 'verify', id: backup.id });
+                toast(result?.ok ? 'Backup integrity verified.' : result?.error ?? 'Backup verification failed.');
+              },
+            }, icon('shield-check', 14), 'Verify'),
+          )) : [h('div', { class: 'set-note' }, backupSummaries.length === 0 ? 'No recovery snapshots found.' : '')]),
+          setRow('Backup folder', 'Open the local snapshots folder.', h('button', {
+            class: 'btn btn-sm btn-ghost', type: 'button',
+            onclick: async () => { const result = await window.lmx.backup({ action: 'openFolder' }); if (!result?.ok) toast(result?.error ?? 'Could not open backup folder.'); },
+          }, icon('folder', 14), 'Open folder')),
+          h('div', { class: 'set-note' }, icon('info', 14), 'Snapshots are local and never uploaded to GitHub. Restore preview and rollback controls are being developed separately.'),
         ),
       ),
       sec('look', 'palette', 'Appearance',
