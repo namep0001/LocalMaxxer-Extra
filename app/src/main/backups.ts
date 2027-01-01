@@ -158,8 +158,8 @@ export class BackupManager {
       if (!safeRelative(file.path)) throw new Error('Backup contains an unsafe file path.');
       const target = path.resolve(directory, file.path);
       if (!target.startsWith(directory + path.sep)) throw new Error('Backup contains an unsafe file path.');
-      const stat = await fs.promises.stat(target);
-      if (!stat.isFile() || stat.size !== file.size || await hashFile(target) !== file.sha256) throw new Error('Backup integrity check failed for ' + file.path + '.');
+      const stat = await fs.promises.lstat(target);
+      if (stat.isSymbolicLink() || !stat.isFile() || stat.size !== file.size || await hashFile(target) !== file.sha256) throw new Error('Backup integrity check failed for ' + file.path + '.');
       totalBytes += stat.size;
     }
     if (totalBytes !== manifest.totalBytes || totalBytes > MAX_BACKUP_BYTES) throw new Error('Backup manifest size does not match its contents.');
@@ -168,8 +168,11 @@ export class BackupManager {
 
   private readManifest(id: string): BackupManifest | null {
     try {
-      const raw = JSON.parse(fs.readFileSync(path.join(this.root(), id, 'manifest.json'), 'utf8')) as BackupManifest;
-      if (raw.schemaVersion !== 1 || raw.id !== id || !Array.isArray(raw.files) || typeof raw.createdAt !== 'string' || !Number.isFinite(raw.totalBytes)) return null;
+      const file = path.join(this.root(), id, 'manifest.json');
+      const stat = fs.lstatSync(file);
+      if (stat.isSymbolicLink() || !stat.isFile()) return null;
+      const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as BackupManifest;
+      if (raw.schemaVersion !== 1 || raw.id !== id || !Array.isArray(raw.files) || raw.files.some((entry) => !entry || typeof entry.path !== 'string' || !Number.isFinite(entry.size) || typeof entry.sha256 !== 'string') || typeof raw.createdAt !== 'string' || !Number.isFinite(raw.totalBytes)) return null;
       return raw;
     } catch {
       return null;
@@ -198,7 +201,9 @@ export class BackupManager {
       const rel = path.join(relative, entry.name);
       if (entry.isDirectory()) currentTotal = await this.copyTree(from, rel, destination, files, currentTotal);
       else if (entry.isFile()) {
-        const size = (await fs.promises.stat(from)).size;
+        const sourceStat = await fs.promises.lstat(from);
+        if (sourceStat.isSymbolicLink() || !sourceStat.isFile()) continue;
+        const size = sourceStat.size;
         if (currentTotal + size > MAX_BACKUP_BYTES) throw new Error('Backup would exceed the 512 MB per-snapshot limit.');
         const to = path.join(destination, rel);
         await fs.promises.mkdir(path.dirname(to), { recursive: true });
