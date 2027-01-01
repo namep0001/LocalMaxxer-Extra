@@ -1,0 +1,211 @@
+import * as crypto from 'node:crypto';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
+export interface BackupFile {
+  path: string;
+  size: number;
+  sha256: string;
+}
+
+export interface BackupManifest {
+  schemaVersion: 1;
+  id: string;
+  createdAt: string;
+  appVersion: string;
+  totalBytes: number;
+  files: BackupFile[];
+  containsEncryptedVault: boolean;
+}
+
+export interface BackupSummary {
+  id: string;
+  createdAt: string;
+  totalBytes: number;
+  fileCount: number;
+  containsEncryptedVault: boolean;
+  verified?: boolean;
+  error?: string;
+}
+
+const MAX_BACKUP_BYTES = 512_000_000;
+const MAX_BACKUP_COUNT = 3;
+const MAX_BACKUP_TOTAL_BYTES = 1_536_000_000;
+const ID_PATTERN = /^backup-\d{8}T\d{6}Z-[a-f0-9]{8}$/;
+const ROOT_FILES = ['settings.json', 'chats.json', 'chats.json.bak', 'vault.bin', 'lock.json', 'drafters.json', 'catalog.json'];
+const ROOT_DIRS = ['attachments', 'skills'];
+
+function hashFile(file: string): string {
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
+
+function safeRelative(value: string): boolean {
+  const normalized = value.replace(/\\/g, '/');
+  return !!normalized && !normalized.startsWith('/') && !normalized.split('/').some((part) => part === '..' || part === '');
+}
+
+function validateSnapshot(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const out: Record<string, string> = {};
+  let total = 0;
+  for (const [key, item] of Object.entries(value as Record<string, unknown>).slice(0, 10_000)) {
+    if (!key.startsWith('lmx.') || typeof item !== 'string' || key.length > 200) continue;
+    total += Buffer.byteLength(key, 'utf8') + Buffer.byteLength(item, 'utf8');
+    if (total > 20_000_000) throw new Error('Renderer settings snapshot exceeds 20 MB.');
+    out[key] = item;
+  }
+  return out;
+}
+
+export class BackupManager {
+  constructor(private userData: () => string, private appVersion: () => string) {}
+
+  private root(): string {
+    return path.join(this.userData(), 'backups');
+  }
+
+  create(rendererSnapshot?: unknown): BackupSummary {
+    const root = this.root();
+    fs.mkdirSync(root, { recursive: true });
+    const now = new Date();
+    const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    const id = 'backup-' + stamp + '-' + crypto.randomBytes(4).toString('hex');
+    const temporary = path.join(root, '.' + id + '.tmp');
+    const target = path.join(root, id);
+    fs.mkdirSync(temporary, { recursive: true });
+    const files: BackupFile[] = [];
+    let totalBytes = 0;
+    try {
+      for (const name of ROOT_FILES) {
+        const source = path.join(this.userData(), name);
+        if (fs.existsSync(source)) this.copyFile(source, name, temporary, files, (n) => { totalBytes = n; }, totalBytes);
+      }
+      for (const name of ROOT_DIRS) {
+        const source = path.join(this.userData(), name);
+        if (fs.existsSync(source)) totalBytes = this.copyTree(source, name, temporary, files, totalBytes);
+      }
+      const snapshot = validateSnapshot(rendererSnapshot);
+      if (Object.keys(snapshot).length) {
+        const file = path.join(temporary, 'renderer-localstorage.json');
+        const data = Buffer.from(JSON.stringify(snapshot), 'utf8');
+        if (totalBytes + data.length > MAX_BACKUP_BYTES) throw new Error('Backup would exceed the 512 MB per-snapshot limit.');
+        fs.writeFileSync(file, data, { flag: 'wx' });
+        files.push({ path: 'renderer-localstorage.json', size: data.length, sha256: crypto.createHash('sha256').update(data).digest('hex') });
+        totalBytes += data.length;
+      }
+      if (totalBytes > MAX_BACKUP_BYTES) throw new Error('Backup would exceed the 512 MB per-snapshot limit.');
+      const manifest: BackupManifest = {
+        schemaVersion: 1,
+        id,
+        createdAt: now.toISOString(),
+        appVersion: this.appVersion(),
+        totalBytes,
+        files,
+        containsEncryptedVault: files.some((file) => file.path === 'vault.bin' && files.some((entry) => entry.path === 'lock.json')),
+      };
+      fs.writeFileSync(path.join(temporary, 'manifest.json'), JSON.stringify(manifest, null, 2), { flag: 'wx' });
+      fs.renameSync(temporary, target);
+      this.applyRetention();
+      return { id, createdAt: manifest.createdAt, totalBytes, fileCount: files.length, containsEncryptedVault: manifest.containsEncryptedVault, verified: true };
+    } catch (error) {
+      fs.rmSync(temporary, { recursive: true, force: true });
+      throw error;
+    }
+  }
+
+  list(): BackupSummary[] {
+    const root = this.root();
+    try {
+      return fs.readdirSync(root, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && ID_PATTERN.test(entry.name))
+        .map((entry) => {
+          const manifest = this.readManifest(entry.name);
+          return manifest ? {
+            id: manifest.id,
+            createdAt: manifest.createdAt,
+            totalBytes: manifest.totalBytes,
+            fileCount: manifest.files.length,
+            containsEncryptedVault: manifest.containsEncryptedVault,
+          } : null;
+        })
+        .filter((item): item is BackupSummary => item !== null)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    } catch {
+      return [];
+    }
+  }
+
+  verify(id: string): BackupSummary {
+    if (!ID_PATTERN.test(id)) throw new Error('Invalid backup identifier.');
+    const manifest = this.readManifest(id);
+    if (!manifest) throw new Error('Backup manifest is missing or invalid.');
+    const directory = path.join(this.root(), id);
+    let totalBytes = 0;
+    for (const file of manifest.files) {
+      if (!safeRelative(file.path)) throw new Error('Backup contains an unsafe file path.');
+      const target = path.resolve(directory, file.path);
+      if (!target.startsWith(directory + path.sep)) throw new Error('Backup contains an unsafe file path.');
+      const stat = fs.statSync(target);
+      if (!stat.isFile() || stat.size !== file.size || hashFile(target) !== file.sha256) throw new Error('Backup integrity check failed for ' + file.path + '.');
+      totalBytes += stat.size;
+    }
+    if (totalBytes !== manifest.totalBytes || totalBytes > MAX_BACKUP_BYTES) throw new Error('Backup manifest size does not match its contents.');
+    return { id, createdAt: manifest.createdAt, totalBytes, fileCount: manifest.files.length, containsEncryptedVault: manifest.containsEncryptedVault, verified: true };
+  }
+
+  private readManifest(id: string): BackupManifest | null {
+    try {
+      const raw = JSON.parse(fs.readFileSync(path.join(this.root(), id, 'manifest.json'), 'utf8')) as BackupManifest;
+      if (raw.schemaVersion !== 1 || raw.id !== id || !Array.isArray(raw.files) || typeof raw.createdAt !== 'string' || !Number.isFinite(raw.totalBytes)) return null;
+      return raw;
+    } catch {
+      return null;
+    }
+  }
+
+  private copyFile(source: string, relative: string, destination: string, files: BackupFile[], setTotal: (value: number) => void, currentTotal: number): void {
+    const stat = fs.lstatSync(source);
+    if (!stat.isFile() || stat.isSymbolicLink()) return;
+    if (currentTotal + stat.size > MAX_BACKUP_BYTES) throw new Error('Backup would exceed the 512 MB per-snapshot limit.');
+    const target = path.join(destination, relative);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(source, target, fs.constants.COPYFILE_EXCL);
+    files.push({ path: relative.replace(/\\/g, '/'), size: stat.size, sha256: hashFile(target) });
+    setTotal(currentTotal + stat.size);
+  }
+
+  private copyTree(source: string, relative: string, destination: string, files: BackupFile[], currentTotal: number): number {
+    const stat = fs.lstatSync(source);
+    if (stat.isSymbolicLink() || !stat.isDirectory()) return currentTotal;
+    for (const entry of fs.readdirSync(source, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (entry.isSymbolicLink()) continue;
+      const from = path.join(source, entry.name);
+      const rel = path.join(relative, entry.name);
+      if (entry.isDirectory()) currentTotal = this.copyTree(from, rel, destination, files, currentTotal);
+      else if (entry.isFile()) {
+        const size = fs.statSync(from).size;
+        if (currentTotal + size > MAX_BACKUP_BYTES) throw new Error('Backup would exceed the 512 MB per-snapshot limit.');
+        const to = path.join(destination, rel);
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL);
+        files.push({ path: rel.replace(/\\/g, '/'), size, sha256: hashFile(to) });
+        currentTotal += size;
+      }
+    }
+    return currentTotal;
+  }
+
+  private applyRetention(): void {
+    const backups = this.list();
+    let total = backups.reduce((sum, item) => sum + item.totalBytes, 0);
+    for (const old of backups.slice(MAX_BACKUP_COUNT)) {
+      fs.rmSync(path.join(this.root(), old.id), { recursive: true, force: true });
+      total -= old.totalBytes;
+    }
+    for (const old of this.list().slice().reverse()) {
+      if (total <= MAX_BACKUP_TOTAL_BYTES) break;
+      fs.rmSync(path.join(this.root(), old.id), { recursive: true, force: true });
+      total -= old.totalBytes;
+    }
+  }
+}
