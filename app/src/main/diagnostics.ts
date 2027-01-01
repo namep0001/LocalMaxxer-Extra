@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as os from 'node:os';
 import { randomUUID } from 'node:crypto';
 
 export type DiagnosticLevel = 'debug' | 'info' | 'warn' | 'error';
@@ -33,8 +34,20 @@ const MAX_FILES = 5;
 const SECRET_KEY = /(authorization|cookie|password|passwd|secret|token|api.?key|private.?key|credential|prompt|conversation|message.?content|document.?content|file.?content|transcript)/i;
 const SECRET_VALUE = /(Bearer\s+)[A-Za-z0-9._~+/-]+=*|((?:api[_-]?key|access[_-]?token|refresh[_-]?token|password)\s*[:=]\s*)[^\s,;]+/gi;
 
+function redactHome(value: string): string {
+  const home = os.homedir();
+  if (!home) return value;
+  let output = value;
+  let position = output.toLowerCase().indexOf(home.toLowerCase());
+  while (position >= 0) {
+    output = output.slice(0, position) + '[HOME]' + output.slice(position + home.length);
+    position = output.toLowerCase().indexOf(home.toLowerCase(), position + 6);
+  }
+  return output;
+}
+
 function safeText(value: string, limit = 1200): string {
-  return value.replace(SECRET_VALUE, '$1[REDACTED]').replace(/[\r\n\t]+/g, ' ').slice(0, limit);
+  return redactHome(value).replace(SECRET_VALUE, '$1[REDACTED]').replace(/[\r\n\t]+/g, ' ').slice(0, limit);
 }
 
 function sanitize(value: unknown, depth = 0): unknown {
@@ -183,7 +196,10 @@ export class Diagnostics {
       return fs.readdirSync(this.directory)
         .filter((name) => /^events(?:\.\d+)?\.jsonl$/.test(name))
         .map((name) => path.join(this.directory, name))
-        .sort((a, b) => safeMtime(a) - safeMtime(b));
+        .sort((a, b) => {
+          const rank = (file: string) => Number(/\.(\d+)\.jsonl$/.exec(file)?.[1] ?? 0);
+          return rank(b) - rank(a);
+        });
     } catch {
       return [];
     }
@@ -194,17 +210,13 @@ export class Diagnostics {
   }
 
   private rotate(): void {
-    const files = this.files();
-    for (let i = files.length - 1; i >= 0; i--) {
-      const name = path.basename(files[i]);
-      const match = /^events(?:\.(\d+))?\.jsonl$/.exec(name);
-      const index = match?.[1] ? Number(match[1]) : 0;
-      const next = index + 1;
-      if (next >= MAX_FILES) fs.rmSync(files[i], { force: true });
-      else fs.renameSync(files[i], path.join(this.directory, `events.${next}.jsonl`));
+    for (let index = MAX_FILES - 1; index >= 1; index--) {
+      const source = path.join(this.directory, index === 1 ? 'events.jsonl' : 'events.' + (index - 1) + '.jsonl');
+      const target = path.join(this.directory, 'events.' + index + '.jsonl');
+      fs.rmSync(target, { force: true });
+      if (fs.existsSync(source)) fs.renameSync(source, target);
     }
   }
-
   private prune(incomingBytes = 0): void {
     let files = this.files();
     while (files.length >= MAX_FILES || this.totalBytes() + incomingBytes > MAX_TOTAL_BYTES) {
