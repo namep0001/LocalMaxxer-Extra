@@ -124,6 +124,12 @@ export function flushNow(): void {
   void write();
 }
 
+export async function flushForRecovery(): Promise<boolean> {
+  window.clearTimeout(flushTimer);
+  await write();
+  return !dirty;
+}
+
 export function plainSnapshot(): Record<string, string> {
   const out: Record<string, string> = {};
   for (let i = 0; i < localStorage.length; i++) {

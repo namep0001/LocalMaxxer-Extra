@@ -112,7 +112,7 @@ The GitHub Actions workflow runs `npm ci`, main/renderer typecheck, build, and a
 - [x] Add Settings controls for create, list, verify and open folder.
 - [x] Add deterministic backup tests and include them in CI.
 - [x] Confirm CI passes the combined diagnostics and backup test suites (run 53060448118: typecheck, build, 9 tests passed).
-- [x] Implement non-destructive restore preview, SHA-256 re-verification, allowlist enforcement, renderer preference validation, and encrypted-vault pair checks.\n- [ ] Implement pre-restore safety snapshot, transactional replacement, durable rollback journal, and interrupted-restore recovery.
+- [x] Implement non-destructive restore preview, SHA-256 re-verification, allowlist enforcement, renderer preference validation, and encrypted-vault pair checks.\n- [x] Implement pre-restore safety snapshot, transactional replacement, durable rollback journal, and interrupted-restore recovery.
 - [ ] Simulate interrupted restore and corrupted/missing backup files.
 
 
@@ -135,3 +135,15 @@ The GitHub Actions workflow runs `npm ci`, main/renderer typecheck, build, and a
 - [x] Add automated tests for valid preview and malformed backup rejection.
 - [x] Implement component-by-component symlink rejection during backup verification to prevent parent-directory link traversal.
 - [ ] Implement transactional restore and rollback; restore remains disabled until this is complete.
+
+
+## Transactional restore milestone (2027-01-02)
+
+- [x] Add staged allowlisted replacement for application data, attachments, skills, and renderer preferences.
+- [x] Create a pre-restore safety snapshot while preserving the selected restore point from retention pruning.
+- [x] Add a two-slot durable journal and startup rollback for interrupted restores.
+- [x] Keep vault and lock files paired through the existing preflight checks; vault bytes and PIN format remain unchanged.
+- [x] Require no active agent, shell, image, or video work in the renderer before restore; flush the current vault before requesting it.
+- [x] Stop the local engine and close agent browsers before replacement; no global agent/filesystem lock is added.
+- [x] Add automated restore transaction tests.
+- [ ] Validate the complete restore flow on Windows 10 with real LocalMaxxer data before declaring the feature runtime-verified.

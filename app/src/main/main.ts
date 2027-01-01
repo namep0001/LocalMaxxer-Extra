@@ -23,6 +23,7 @@ import { Vault, WipeJob, runPendingWipe, scheduleWipe, validPin } from './vault'
 import { VideoMaker, VideoToolResult } from './video';
 import { Diagnostics } from './diagnostics';
 import { BackupManager } from './backups';
+import { applyRecoverySnapshot, recoverPendingRestore } from './restore';
 
 runPendingWipe();
 
@@ -624,6 +625,7 @@ app.commandLine.appendSwitch('disable-features', 'MediaRouter,DialMediaRouteProv
 app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp');
 const PURGE_FLAG = (): string => path.join(app.getPath('userData'), 'purge-local-storage');
 const RESTORE_FILE = (): string => path.join(app.getPath('userData'), 'restore-settings.json');
+recoverPendingRestore(app.getPath('userData'));
 const BLOB_DIR = (): string => path.join(app.getPath('userData'), 'attachments');
 const BLOB_ID = /^[a-z0-9_-]{6,48}$/i;
 const blobFiles = (): string[] => {
@@ -1014,7 +1016,7 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
 
     ipcMain.handle('lmx:backup', async (e, request: unknown) => {
       if (!fromOurUI(e.senderFrame?.url) || !request || typeof request !== 'object') return { ok: false, error: 'Invalid request.' };
-      const req = request as { action?: unknown; id?: unknown; snapshot?: unknown };
+      const req = request as { action?: unknown; id?: unknown; snapshot?: unknown; quiescent?: unknown };
       if (vault.state().enabled && !vault.state().unlocked) return { ok: false, error: 'Unlock the app before creating or verifying backups.' };
       if (req.action === 'list') return { ok: true, backups: backups.list() };
       if (req.action === 'openFolder') {
@@ -1022,6 +1024,23 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
         fsSync.mkdirSync(directory, { recursive: true });
         const error = await shell.openPath(directory);
         return { ok: !error, error: error || null };
+      }
+      if (req.action === 'restore' && typeof req.id === 'string' && req.quiescent === true) {
+        try {
+          const initialPreview = await backups.preview(req.id);
+          if (!initialPreview.compatible) return { ok: false, error: 'This snapshot was created by a different app version. Restore is blocked until format compatibility is reviewed.' };
+          const safetyBackup = await backups.create(req.snapshot, req.id);
+          const finalPreview = await backups.preview(req.id);
+          engine?.killNow();
+          closeBrowsers();
+          applyRecoverySnapshot(app.getPath('userData'), path.join(app.getPath('userData'), 'backups', req.id), finalPreview.files);
+          diagnostics.record('warn', 'backup', 'restore_committed', { backupId: req.id, safetyBackupId: safetyBackup.id, totalBytes: finalPreview.totalBytes });
+          setTimeout(() => { app.relaunch(); app.exit(0); }, 500);
+          return { ok: true, backup: safetyBackup, restoring: true };
+        } catch (error) {
+          diagnostics.record('error', 'backup', 'restore_failed', { backupId: req.id, error });
+          return { ok: false, error: error instanceof Error ? error.message : 'Restore failed. Existing data was retained or rolled back.' };
+        }
       }
       if (req.action === 'create') {
         try {

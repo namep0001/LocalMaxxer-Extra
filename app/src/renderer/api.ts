@@ -136,6 +136,7 @@ export interface BackupResult {
   backup?: BackupSummary;
   backups?: BackupSummary[];
   error?: string | null;
+  restoring?: boolean;
 }
 
 export interface LmxBridge {
@@ -163,7 +164,7 @@ export interface LmxBridge {
   chooseWorkspace(): Promise<string | null>;
   perf(patch?: { maxSpeed?: boolean; later?: boolean }): Promise<{ maxSpeed: boolean } | null>;
   diagnostics(patch?: { enabled?: boolean; openFolder?: boolean; export?: boolean }): Promise<DiagnosticStatus | null>;
-  backup(request: { action: 'list' | 'openFolder' } | { action: 'create'; snapshot?: Record<string, string> } | { action: 'verify' | 'preview'; id: string }): Promise<BackupResult | null>;
+  backup(request: { action: 'list' | 'openFolder' } | { action: 'create'; snapshot?: Record<string, string> } | { action: 'verify' | 'preview'; id: string } | { action: 'restore'; id: string; snapshot?: Record<string, string>; quiescent: true }): Promise<BackupResult | null>;
   showAgentBrowser(): Promise<boolean>;
   keepAwake(on: boolean): Promise<boolean>;
   hubSearch(q: string): Promise<{ hits?: HubHit[]; error?: string } | null>;

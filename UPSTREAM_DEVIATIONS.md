@@ -109,3 +109,14 @@ Copy this template for every intentional code/behavior divergence:
 - **Validation:** GitHub Actions run [53204942409](https://github.com/namep0001/LocalMaxxer-Extra/actions/runs/53204942409) passed typecheck, build, and all 13 tests. New tests cover valid preview, allowlist escape rejection, incomplete vault-pair rejection, and symlinked parent-directory rejection. No Windows GUI/runtime test claimed.
 - **Upstream re-review:** inspect upstream backup/restore, vault, and persistence code on each official update.
 - **Resolution/archive:** pending equivalent upstream preflight or replacement by a compatible upstream implementation.
+
+
+### DEV-2027-005 — Add transactional snapshot restore and startup rollback
+
+- **Affected files/paths:** `app/src/main/restore.ts`, `app/src/main/backups.ts`, `app/src/main/main.ts`, `app/src/renderer/api.ts`, `app/src/renderer/store.ts`, `app/src/renderer/chat.ts`, `app/tests/restore.test.cjs`, `PROJECT_STATUS.md`.
+- **Affected behavior:** restores allowlisted application data from a verified snapshot, first creates a safety snapshot, stages replacement data on the same volume, journals the transaction, and rolls back an interrupted pre-commit operation before normal app data is loaded.
+- **Reason for divergence:** the user requires usable local recovery with protection against interrupted writes and preservation of the pre-restore state.
+- **Technical reasoning:** a two-slot sequence journal survives a partially written journal update. The restore operation stages files before touching live paths, renames originals into a rollback area, commits only after all target replacements complete, and performs startup rollback when the latest journal remains in the applying state. Renderer preferences use the existing startup purge-and-restore path.
+- **Compatibility impact:** the existing vault format and PIN derivation are unchanged. Restore is limited to the existing recovery allowlist; models, caches, diagnostics, installation files, and arbitrary external workspace paths remain outside the transaction. A snapshot from a different app version is blocked pending compatibility review.
+- **Operational guard:** the renderer blocks restore while agent, shell, image, or video tasks are active. It flushes the current vault before requesting restore; the main process stops the engine and closes agent browsers before replacing data. No global filesystem lock is introduced.
+- **Validation:** automated restore tests cover replacement, allowlist rejection, interrupted-transaction rollback, committed-transaction cleanup, and symlink rejection. Windows GUI/runtime testing is not claimed.

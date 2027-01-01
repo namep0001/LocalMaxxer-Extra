@@ -86,7 +86,7 @@ export class BackupManager {
     return path.join(this.userData(), 'backups');
   }
 
-  async create(rendererSnapshot?: unknown): Promise<BackupSummary> {
+  async create(rendererSnapshot?: unknown, preserveBackupId?: string): Promise<BackupSummary> {
     const root = this.root();
     await fs.promises.mkdir(root, { recursive: true });
     const now = new Date();
@@ -129,7 +129,7 @@ export class BackupManager {
       await fs.promises.rename(temporary, target);
       let retentionWarning: string | undefined;
       try {
-        await this.applyRetention();
+        await this.applyRetention(preserveBackupId);
       } catch {
         retentionWarning = 'Backup created, but older backup retention could not be completed.';
       }
@@ -309,15 +309,18 @@ export class BackupManager {
     return currentTotal;
   }
 
-  private async applyRetention(): Promise<void> {
+  private async applyRetention(preserveBackupId?: string): Promise<void> {
     const backups = this.list();
     let total = backups.reduce((sum, item) => sum + item.totalBytes, 0);
-    for (const old of backups.slice(MAX_BACKUP_COUNT)) {
+    const removable = backups.filter((item) => item.id !== preserveBackupId);
+    const keepCount = preserveBackupId ? MAX_BACKUP_COUNT - 1 : MAX_BACKUP_COUNT;
+    for (const old of removable.slice(keepCount)) {
       await fs.promises.rm(path.join(this.root(), old.id), { recursive: true, force: true });
       total -= old.totalBytes;
     }
     for (const old of this.list().slice().reverse()) {
       if (total <= MAX_BACKUP_TOTAL_BYTES) break;
+      if (old.id === preserveBackupId) continue;
       await fs.promises.rm(path.join(this.root(), old.id), { recursive: true, force: true });
       total -= old.totalBytes;
     }

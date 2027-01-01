@@ -2604,13 +2604,43 @@ export function runMain(root: HTMLElement, ctx: MainCtx, onRescan: () => void): 
                 toast(`Preflight passed · ${preview.fileCount} files · ${(preview.totalBytes / 1_000_000).toFixed(2)} MB${warning}. Restore is still disabled.`);
               },
             }, icon('scan-search', 14), 'Preview'),
+            h('button', {
+              class: 'btn btn-sm btn-ghost', type: 'button', disabled: backupBusy,
+              onclick: async () => {
+                const activeTasks = answering() || !!imageRun || !!clipRun || loading || !!botRun || !!cycleRun
+                  || [...tasks.values()].some((task) => task.state === 'running');
+                if (activeTasks) {
+                  toast('Stop active agent, image, video, and shell tasks before restoring.');
+                  return;
+                }
+                if (!window.confirm('Restore this snapshot? LocalMaxxer will first create a safety backup, then replace saved chats, settings, attachments, skills, and vault data. The app will restart. If the snapshot contains an encrypted vault, its PIN and protected data will replace the current ones.')) return;
+                backupBusy = true;
+                renderModels();
+                try {
+                  if (!(await store.flushForRecovery())) {
+                    toast('Current saved data could not be flushed. Restore was cancelled.');
+                    return;
+                  }
+                  const result = await window.lmx.backup({
+                    action: 'restore', id: backup.id, snapshot: store.plainSnapshot(), quiescent: true,
+                  });
+                  if (result?.ok && result.restoring) toast('Safety backup created. Restoring and restarting LocalMaxxer…');
+                  else toast(result?.error ?? 'Restore failed.');
+                } catch {
+                  toast('Restore failed. The recovery journal will roll back interrupted changes on the next startup.');
+                } finally {
+                  backupBusy = false;
+                  renderModels();
+                }
+              },
+            }, icon('rotate-ccw', 14), 'Restore'),
             ),
           )) : [h('div', { class: 'set-note' }, backupSummaries.length === 0 ? 'No recovery snapshots found.' : '')]),
           setRow('Backup folder', 'Open the local snapshots folder.', h('button', {
             class: 'btn btn-sm btn-ghost', type: 'button',
             onclick: async () => { const result = await window.lmx.backup({ action: 'openFolder' }); if (!result?.ok) toast(result?.error ?? 'Could not open backup folder.'); },
           }, icon('folder', 14), 'Open folder')),
-          h('div', { class: 'set-note' }, icon('info', 14), 'Snapshots are local and never uploaded to GitHub. Restore preview and rollback controls are being developed separately.'),
+          h('div', { class: 'set-note' }, icon('info', 14), 'Snapshots stay on this PC. Restore creates a safety backup, replaces the selected app data, and restarts LocalMaxxer. Active work must be stopped first.'),
         ),
       ),
       sec('look', 'palette', 'Appearance',
