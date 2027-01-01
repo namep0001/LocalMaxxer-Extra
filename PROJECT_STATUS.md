@@ -76,3 +76,26 @@ These commands have not been executed in this remote repository editing session.
 - Kept the official upstream source channel separate from the application's updater.
 - No application feature code, inference behavior, release, or deployment was changed.
 - Local build and runtime verification remain pending.
+
+
+## Current Milestone — Diagnostic Foundation (Implementation in progress)
+- [x] Add opt-in structured JSONL logger in the Electron main process.
+- [x] Add bounded rotation: five segments, 4 MB per segment, 20 MB total.
+- [x] Add per-event size cap and recursive secret/content-key redaction.
+- [x] Capture renderer console errors/warnings, renderer process exit and unresponsive state.
+- [x] Capture uncaught process exceptions and unhandled promise rejections.
+- [x] Expose enable/disable, status, open-folder and JSONL export through validated IPC.
+- [x] Add Settings → Diagnostics & testing controls.
+- [x] Add app TypeScript CI typecheck/build workflow.
+- [ ] Verify the new workflow completes successfully.
+- [ ] Run deterministic tests for rotation, cap enforcement, redaction and export.
+- [ ] Add correlation IDs and instrumentation to engine requests, agent/tool calls, downloads and persistence operations.
+- [ ] Implement user-data backup manifests, atomic snapshots, retention and restore preview.
+- [ ] Implement recovery tests using copied fixtures and simulated interrupted writes.
+- [ ] Prepare the first milestone test package for the user's chosen test window.
+
+### Evidence and limitations
+- Source-level checks confirm the diagnostics module is imported, the old unbounded per-window `ui.log` truncation block is removed, IPC is exposed through the preload bridge, and the renderer settings controls call the new API.
+- GitHub Actions validation has been added but has not yet been observed running.
+- No local TypeScript build, GUI run, log rotation, export, or backup restore has been executed in this session.
+- Diagnostic capture remains off by default. Use Settings → Diagnostics & testing to enable it when a milestone is being tested.
