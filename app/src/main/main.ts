@@ -981,14 +981,30 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
       return { browser: settings.agentBrowser ?? 'hidden', search: settings.agentSearch ?? 'mixed', workspace: settings.agentWorkspace ?? defaultWorkspace() };
     });
 
-    ipcMain.handle('lmx:diagnostics', (e, patch: unknown) => {
+    ipcMain.handle('lmx:diagnostics', async (e, patch: unknown) => {
       if (!fromOurUI(e.senderFrame?.url)) return null;
-      if (patch && typeof patch === 'object' && typeof (patch as { enabled?: unknown }).enabled === 'boolean') {
-        const enabled = (patch as { enabled: boolean }).enabled;
-        settings = { ...settings, diagnosticsEnabled: enabled };
+      const request = patch && typeof patch === 'object' ? patch as { enabled?: unknown; openFolder?: unknown; export?: unknown } : {};
+      if (typeof request.enabled === 'boolean') {
+        settings = { ...settings, diagnosticsEnabled: request.enabled };
         saveSettings(settings);
-        if (!diagnostics.setEnabled(enabled)) return null;
-        diagnostics.record('info', 'diagnostics', enabled ? 'capture_enabled_by_user' : 'capture_disabled_by_user');
+        if (!diagnostics.setEnabled(request.enabled)) return null;
+        diagnostics.record('info', 'diagnostics', request.enabled ? 'capture_enabled_by_user' : 'capture_disabled_by_user');
+      }
+      if (request.openFolder === true) {
+        const result = await shell.openPath(diagnostics.status().directory);
+        return { ...diagnostics.status(), actionError: result || null };
+      }
+      if (request.export === true) {
+        if (!win) return null;
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const picked = await dialog.showSaveDialog(win, {
+          title: 'Export LocalMaxxer diagnostic log',
+          defaultPath: path.join(app.getPath('downloads'), `LocalMaxxer-diagnostics-${stamp}.jsonl`),
+          filters: [{ name: 'JSON Lines', extensions: ['jsonl'] }],
+        });
+        if (picked.canceled || !picked.filePath) return diagnostics.status();
+        const ok = diagnostics.exportTo(picked.filePath);
+        return { ...diagnostics.status(), exportedPath: ok ? picked.filePath : null, exportError: ok ? null : 'The diagnostic export could not be written.' };
       }
       return diagnostics.status();
     });
