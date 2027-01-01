@@ -99,3 +99,17 @@ These commands have not been executed in this remote repository editing session.
 - GitHub Actions validation has been added but has not yet been observed running.
 - No local TypeScript build, GUI run, log rotation, export, or backup restore has been executed in this session.
 - Diagnostic capture remains off by default. Use Settings → Diagnostics & testing to enable it when a milestone is being tested.
+
+
+## Backup & Recovery Progress
+- [x] Implement asynchronous, local backup snapshots.
+- [x] Include chats, settings, encrypted vault files, attachments, Skills and renderer preference snapshot.
+- [x] Exclude model weights, caches, diagnostics and backup recursion.
+- [x] Add versioned manifest and SHA-256 verification.
+- [x] Add temporary staging and atomic directory rename.
+- [x] Add 512 MB per-snapshot cap and three-snapshot retention.
+- [x] Add Settings controls for create, list, verify and open folder.
+- [x] Add deterministic backup tests and include them in CI.
+- [ ] Confirm the latest CI run passes the combined diagnostics and backup test suites.
+- [ ] Implement restore preview, compatibility validation, pre-restore safety snapshot and rollback.
+- [ ] Simulate interrupted restore and corrupted/missing backup files.
