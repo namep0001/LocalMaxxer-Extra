@@ -206,3 +206,16 @@ Respect the fixed hardware limits. Avoid loading multiple heavy models simultane
 - Do not schedule or implement capabilities that the existing application already provides adequately.
 - Do not treat core inference-engine redesign as a roadmap objective. Fix engine bugs or performance issues only when they block requested work and a sound solution exists.
 - Every milestone must have observable completion criteria and relevant tests.
+
+
+## Infrastructure Milestone — Diagnostics and Recovery
+
+This work supports every later feature phase and runs alongside the roadmap phases.
+
+1. **Diagnostic foundation:** opt-in structured logs, redaction, rotation, export and Settings controls.
+2. **Operation tracing:** correlation IDs across engine requests, tool calls, agents, downloads, and persistence.
+3. **Backup foundation:** versioned manifests, atomic snapshots, checksums and bounded retention.
+4. **Recovery workflows:** restore preview, safe rollback, interrupted-write recovery and fixture-based validation.
+5. **Milestone evidence:** automated CI, deterministic simulation reports and a user-facing diagnostic export package.
+
+Do not mark the infrastructure milestone complete until automated tests cover the logger and backup/recovery paths, and the app build passes CI.
