@@ -116,7 +116,22 @@ export interface BackupSummary {
   retentionWarning?: string;
 }
 
+export interface BackupPreview {
+  id: string;
+  createdAt: string;
+  appVersion: string;
+  currentAppVersion: string;
+  totalBytes: number;
+  fileCount: number;
+  containsEncryptedVault: boolean;
+  files: string[];
+  rendererPreferenceCount: number;
+  compatible: boolean;
+  warnings: string[];
+}
+
 export interface BackupResult {
+  preview?: BackupPreview;
   ok: boolean;
   backup?: BackupSummary;
   backups?: BackupSummary[];
@@ -148,7 +163,7 @@ export interface LmxBridge {
   chooseWorkspace(): Promise<string | null>;
   perf(patch?: { maxSpeed?: boolean; later?: boolean }): Promise<{ maxSpeed: boolean } | null>;
   diagnostics(patch?: { enabled?: boolean; openFolder?: boolean; export?: boolean }): Promise<DiagnosticStatus | null>;
-  backup(request: { action: 'list' | 'openFolder' } | { action: 'create'; snapshot?: Record<string, string> } | { action: 'verify'; id: string }): Promise<BackupResult | null>;
+  backup(request: { action: 'list' | 'openFolder' } | { action: 'create'; snapshot?: Record<string, string> } | { action: 'verify' | 'preview'; id: string }): Promise<BackupResult | null>;
   showAgentBrowser(): Promise<boolean>;
   keepAwake(on: boolean): Promise<boolean>;
   hubSearch(q: string): Promise<{ hits?: HubHit[]; error?: string } | null>;
