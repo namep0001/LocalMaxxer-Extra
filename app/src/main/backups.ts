@@ -19,6 +19,20 @@ export interface BackupManifest {
   containsEncryptedVault: boolean;
 }
 
+export interface BackupPreview {
+  id: string;
+  createdAt: string;
+  appVersion: string;
+  currentAppVersion: string;
+  totalBytes: number;
+  fileCount: number;
+  containsEncryptedVault: boolean;
+  files: string[];
+  rendererPreferenceCount: number;
+  compatible: boolean;
+  warnings: string[];
+}
+
 export interface BackupSummary {
   id: string;
   createdAt: string;
@@ -164,6 +178,72 @@ export class BackupManager {
     }
     if (totalBytes !== manifest.totalBytes || totalBytes > MAX_BACKUP_BYTES) throw new Error('Backup manifest size does not match its contents.');
     return { id, createdAt: manifest.createdAt, totalBytes, fileCount: manifest.files.length, containsEncryptedVault: manifest.containsEncryptedVault, verified: true };
+  }
+
+  async preview(id: string): Promise<BackupPreview> {
+    const verified = await this.verify(id);
+    const manifest = this.readManifest(id);
+    if (!manifest) throw new Error('Backup manifest is missing or invalid.');
+
+    const allowedRootFiles = new Set(ROOT_FILES);
+    const seen = new Set<string>();
+    const files: string[] = [];
+    for (const entry of manifest.files) {
+      const relative = entry.path.replace(/\\\\/g, '/');
+      if (!safeRelative(relative) || seen.has(relative)) throw new Error('Backup contains an unsafe or duplicate file path.');
+      seen.add(relative);
+      const allowed = allowedRootFiles.has(relative)
+        || relative.startsWith('attachments/') && relative.length > 'attachments/'.length
+        || relative.startsWith('skills/') && relative.length > 'skills/'.length
+        || relative === 'renderer-localstorage.json';
+      if (!allowed) throw new Error('Backup contains a file outside the recovery allowlist: ' + relative);
+      files.push(relative);
+    }
+
+    const hasVault = seen.has('vault.bin');
+    const hasLock = seen.has('lock.json');
+    if (hasVault !== hasLock || manifest.containsEncryptedVault !== (hasVault && hasLock)) {
+      throw new Error('Backup contains an incomplete or inconsistent encrypted-vault pair.');
+    }
+
+    let rendererPreferenceCount = 0;
+    if (seen.has('renderer-localstorage.json')) {
+      const file = path.join(this.root(), id, 'renderer-localstorage.json');
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(await fs.promises.readFile(file, 'utf8'));
+      } catch {
+        throw new Error('Renderer preference snapshot is not valid JSON.');
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Renderer preference snapshot has an invalid structure.');
+      const secureKeys = new Set(['chats', 'jobs', 'cycles', 'lastFolder', 'tasksCleared']);
+      for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+        if (!key.startsWith('lmx.') || typeof value !== 'string' || secureKeys.has(key.slice(4))) {
+          throw new Error('Renderer preference snapshot contains an unsupported setting.');
+        }
+        rendererPreferenceCount++;
+      }
+    }
+
+    const warnings: string[] = [];
+    if (manifest.appVersion !== this.appVersion()) warnings.push('Snapshot was created by a different app version; data-format compatibility requires review.');
+    if (hasVault) warnings.push('Encrypted vault and lock files will be restored as a pair. The PIN and vault contents will match this snapshot.');
+    else warnings.push('This snapshot has no encrypted vault. Restoring it would remove any current app lock and encrypted vault.');
+    if (seen.has('renderer-localstorage.json')) warnings.push('Renderer preferences are included; a future restore must replace the current lmx.* preference set.');
+    if (!seen.has('chats.json') && !seen.has('chats.json.bak')) warnings.push('No chat database or fallback copy is included.');
+    return {
+      id: verified.id,
+      createdAt: verified.createdAt,
+      appVersion: manifest.appVersion,
+      currentAppVersion: this.appVersion(),
+      totalBytes: verified.totalBytes,
+      fileCount: verified.fileCount,
+      containsEncryptedVault: verified.containsEncryptedVault,
+      files: files.sort((a, b) => a.localeCompare(b)),
+      rendererPreferenceCount,
+      compatible: true,
+      warnings,
+    };
   }
 
   private readManifest(id: string): BackupManifest | null {
