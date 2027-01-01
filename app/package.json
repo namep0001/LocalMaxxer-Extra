@@ -12,7 +12,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.main.json && tsc -p tsconfig.renderer.json",
     "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
-    "test:diagnostics": "npm run build && node --test tests/diagnostics.test.cjs"
+    "test:diagnostics": "npm run build && node --test tests/diagnostics.test.cjs",
+    "test:unit": "npm run build && node --test tests/*.test.cjs"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
