@@ -65,9 +65,9 @@ export class Diagnostics {
   initialize(userDataDirectory: string, enabled = false): void {
     this.directory = path.join(userDataDirectory, 'diagnostics');
     this.enabled = enabled;
-    if (!this.enabled) return;
     try {
       fs.mkdirSync(this.directory, { recursive: true });
+      if (!this.enabled) return;
       this.prune();
       this.record('info', 'diagnostics', 'session_started', {
         appVersion: process.env.npm_package_version ?? 'unknown',
