@@ -1033,11 +1033,11 @@ ipcMain.handle('lmx:videoPrefs', (e, p: unknown) => {
           return { ok: false, error: error instanceof Error ? error.message : 'Backup creation failed.' };
         }
       }
-      if (req.action === 'verify' && typeof req.id === 'string') {
+      if ((req.action === 'verify' || req.action === 'preview') && typeof req.id === 'string') {
         try {
-          const backup = await backups.verify(req.id);
-          diagnostics.record('info', 'backup', 'backup_verified', { backupId: backup.id, totalBytes: backup.totalBytes });
-          return { ok: true, backup };
+          const backup = req.action === 'preview' ? await backups.preview(req.id) : await backups.verify(req.id);
+          diagnostics.record('info', 'backup', req.action === 'preview' ? 'backup_previewed' : 'backup_verified', { backupId: backup.id, totalBytes: backup.totalBytes });
+          return req.action === 'preview' ? { ok: true, preview: backup } : { ok: true, backup };
         } catch (error) {
           diagnostics.record('warn', 'backup', 'backup_verification_failed', { backupId: req.id, error });
           return { ok: false, error: error instanceof Error ? error.message : 'Backup verification failed.' };
