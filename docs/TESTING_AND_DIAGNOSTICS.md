@@ -188,14 +188,30 @@ Do not manually copy backup files over a running app profile. The current featur
 ### Backup test matrix
 | Scenario | Expected result | Evidence status |
 |---|---|---|
-| Snapshot includes app settings and chats | Files and manifest entries are present | Automated test added; CI pending |
-| App lock enabled | Encrypted vault and lock metadata are copied unchanged | Automated test added; CI pending |
-| Renderer preferences | Only `lmx.*` string keys are included | Automated test added; CI pending |
-| Models and diagnostics | Excluded from snapshots | Automated test added; CI pending |
-| Symlink in an included directory | Link is skipped, never followed | Automated test added; CI pending |
-| Modified backup file | SHA-256 verification fails | Automated test added; CI pending |
-| Four snapshots created | Only three remain | Automated test added; CI pending |
-| Unsafe backup ID/path | Verification rejects it | Automated test added; CI pending |
+| Snapshot includes app settings and chats | Files and manifest entries are present | Automated test passed in GitHub Actions |
+| App lock enabled | Encrypted vault and lock metadata are copied unchanged | Automated test passed in GitHub Actions |
+| Renderer preferences | Only `lmx.*` string keys are included | Automated test passed in GitHub Actions |
+| Models and diagnostics | Excluded from snapshots | Automated test passed in GitHub Actions |
+| Symlink in an included directory | Link is skipped, never followed | Automated test passed in GitHub Actions |
+| Modified backup file | SHA-256 verification fails | Automated test passed in GitHub Actions |
+| Four snapshots created | Only three remain | Automated test passed in GitHub Actions |
+| Unsafe backup ID/path | Verification rejects it | Automated test passed in GitHub Actions |
 | Restore preview and rollback | Not implemented | Future milestone |
 
 The current backup feature is a local recovery foundation, not a complete restore workflow.
+
+
+## 11. CI validation result — 2027-01-01
+
+**Workflow:** `Validate application`  
+**Run:** [53060448118](https://github.com/namep0001/LocalMaxxer-Extra/actions/runs/53060448118)  
+**Result:** success
+
+- Locked dependency installation: passed.
+- Main-process and renderer TypeScript typecheck: passed.
+- Main-process and renderer build: passed.
+- Diagnostics and backup test suites: 9 passed, 0 failed.
+- Diagnostics tests cover disabled/default behavior, enable/disable, redaction, path redaction, event truncation, rotation, 20 MB cap, JSONL export and chronological order.
+- Backup tests cover manifest creation, encrypted vault preservation, renderer settings filtering, excluded data, symlink skipping, SHA-256 tamper detection, retention, and invalid identifiers.
+
+This validates the Linux Node 22 application TypeScript build and deterministic unit tests. It does not establish Windows GUI/runtime correctness or validate restore, which remains unimplemented.
