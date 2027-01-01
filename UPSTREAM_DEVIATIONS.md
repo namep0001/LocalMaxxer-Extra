@@ -59,3 +59,20 @@ Copy this template for every intentional code/behavior divergence:
 6. If upstream has not fixed it, port the smallest compatible patch to the new source and update paths, line references, reasoning, and validation.
 7. If upstream partially fixes it, reduce the custom patch to the remaining delta and mark it PARTIALLY RESOLVED.
 8. Never mark an entry archived until the custom code/configuration has actually been removed/replaced and the result has been checked.
+
+
+### DEV-2027-002 — Add opt-in bounded diagnostics and settings controls
+- **Status:** ACTIVE — fork-specific capability; re-review on every upstream release and relevant main update.
+- **Introduced:** 2027-01-01
+- **Local commit(s):** development branch commits beginning with `8260f4e`; implementation spans subsequent commits in this milestone.
+- **Upstream baseline at introduction:** release `v0.4.0`; upstream `main` `e8f3840cabc71c52185e817070ef6dfb2c8b302d`.
+- **Affected files/paths:** `app/src/main/diagnostics.ts`, `app/src/main/main.ts`, `app/src/main/preload.ts`, `app/src/renderer/api.ts`, `app/src/renderer/chat.ts`, `.github/workflows/validate-app.yml`, `docs/TESTING_AND_DIAGNOSTICS.md`, `PROJECT_STATUS.md`.
+- **Affected behavior:** provides opt-in JSONL diagnostics, bounded rotation and export, renderer/process error capture, and Settings controls for capture and local log access.
+- **Reason for divergence:** the user requires simulation-first development, milestone-only manual testing, and inspectable diagnostics under 25 MB to compensate for limited interim visual feedback.
+- **Technical reasoning:** the Electron main process owns filesystem access and receives renderer events. A dedicated main-process logger keeps disk writes out of the sandboxed renderer. IPC is restricted to the trusted application origin. The logger is disabled by default and stores logs under the existing user-data directory.
+- **Evidence:** `app/src/main/diagnostics.ts`; `lmx:diagnostics` handler in `app/src/main/main.ts`; preload bridge and typed renderer API; Settings → Diagnostics & testing in `app/src/renderer/chat.ts`.
+- **Alternatives considered:** writing logs from the renderer was rejected because the renderer is sandboxed and should not own filesystem access. Unbounded `ui.log` output was rejected because it is reset on window creation and lacks a strict total size limit. Adding a logging dependency was rejected because Node's built-in filesystem and JSON serialization are sufficient for this initial layer.
+- **Compatibility impact:** no chat schema, vault encryption, model format, engine protocol, install path, or user-data path changes. New settings key: `diagnosticsEnabled`. New local directory: `userData/diagnostics`. Existing `ui.log` capture is replaced by the structured diagnostics implementation.
+- **Validation:** source-level inspection performed. GitHub Actions typecheck/build workflow added. No CI result or runtime test is claimed yet. Rotation, redaction, export, and toggle behavior require automated and later user milestone validation.
+- **Upstream re-review:** inspect upstream diagnostics/logging, Electron IPC, renderer settings, and build workflows on every official update. Prefer upstream implementation if equivalent and compatible.
+- **Resolution/archive:** archive only after upstream provides equivalent bounded opt-in diagnostics, the fork implementation is removed, and export/rotation/privacy behavior is verified.
