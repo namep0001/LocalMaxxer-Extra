@@ -91,6 +91,17 @@ export interface Skill {
   added: number;
 }
 
+export interface DiagnosticStatus {
+  enabled: boolean;
+  directory: string;
+  totalBytes: number;
+  fileCount: number;
+  oldestFile: string | null;
+  newestFile: string | null;
+  droppedEvents: number;
+  maxBytes: number;
+}
+
 export interface LmxBridge {
   skills(): Promise<Skill[] | null>;
   skillPick(): Promise<string[] | null>;
@@ -115,6 +126,7 @@ export interface LmxBridge {
   agentSettings(patch?: Partial<AgentSettings>): Promise<AgentSettings | null>;
   chooseWorkspace(): Promise<string | null>;
   perf(patch?: { maxSpeed?: boolean; later?: boolean }): Promise<{ maxSpeed: boolean } | null>;
+  diagnostics(patch?: { enabled: boolean }): Promise<DiagnosticStatus | null>;
   showAgentBrowser(): Promise<boolean>;
   keepAwake(on: boolean): Promise<boolean>;
   hubSearch(q: string): Promise<{ hits?: HubHit[]; error?: string } | null>;
