@@ -147,3 +147,55 @@ Do not pass prompts, conversation bodies, document text, model output, shell com
 | Export cancellation | No file is written and application state is unchanged | Source-inspected; runtime pending |
 
 A CI workflow now runs the app TypeScript typecheck and build for development branches. A green CI run is still required before this milestone can be marked build-validated.
+
+
+## 10. Implemented local backup foundation — Milestone 1
+
+### Included in a snapshot
+- Main-process settings: `settings.json`.
+- Chat data and the existing fallback: `chats.json`, `chats.json.bak`.
+- App-lock data: `vault.bin` and `lock.json`, copied byte-for-byte so encrypted vault data remains encrypted.
+- Chat attachments.
+- User Skills.
+- Model catalog and drafter metadata where present.
+- A renderer `localStorage` snapshot supplied through the trusted application IPC bridge.
+
+### Excluded
+- Model weights and downloaded model files.
+- Runtime caches, temporary files, diagnostics, and previous backup folders.
+- Application installation files and external folders chosen by the user.
+
+### Snapshot integrity and retention
+- Each snapshot is staged in a temporary directory and renamed into place only after its files and manifest have been written.
+- The versioned manifest records the snapshot ID, timestamp, app version, file list, byte sizes, SHA-256 checksums, and whether the encrypted vault pair is present.
+- Symlinks are skipped during capture and rejected during verification.
+- Each snapshot is limited to 512 MB.
+- The three newest snapshots are retained, with a 1.536 GB total payload ceiling.
+- Backup creation and verification use asynchronous file operations to avoid blocking the Electron main process during large copies.
+- The UI can create a snapshot, list recent snapshots, verify integrity, and open the backup directory.
+
+### Restore status
+Restore is deliberately not exposed yet. The next recovery milestone must implement:
+1. A preview showing exactly which files and settings would be restored.
+2. Compatibility checks for app/schema versions and the app-lock state.
+3. Staging and verification before any live data is replaced.
+4. A pre-restore safety snapshot.
+5. Atomic replacement/rollback, including recovery from interrupted restore.
+6. A restart handoff and post-restore integrity check.
+
+Do not manually copy backup files over a running app profile. The current feature creates and verifies snapshots only.
+
+### Backup test matrix
+| Scenario | Expected result | Evidence status |
+|---|---|---|
+| Snapshot includes app settings and chats | Files and manifest entries are present | Automated test added; CI pending |
+| App lock enabled | Encrypted vault and lock metadata are copied unchanged | Automated test added; CI pending |
+| Renderer preferences | Only `lmx.*` string keys are included | Automated test added; CI pending |
+| Models and diagnostics | Excluded from snapshots | Automated test added; CI pending |
+| Symlink in an included directory | Link is skipped, never followed | Automated test added; CI pending |
+| Modified backup file | SHA-256 verification fails | Automated test added; CI pending |
+| Four snapshots created | Only three remain | Automated test added; CI pending |
+| Unsafe backup ID/path | Verification rejects it | Automated test added; CI pending |
+| Restore preview and rollback | Not implemented | Future milestone |
+
+The current backup feature is a local recovery foundation, not a complete restore workflow.
